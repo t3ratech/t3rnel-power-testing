@@ -1523,8 +1523,10 @@ pub fn assemble_agent_messages_with_memory(
     project_id: ProjectId,
     overrides: Option<PromptOverrides>,
 ) -> Vec<ChatMessage> {
+    // `t3pt pack install` puts packs under the home folder, wherever the server was started from.
     let packs: Vec<knowledge::KnowledgePack> = knowledge::discover(&config.knowledge_pack)
         .into_iter()
+        .chain(knowledge::discover(&config.home_dir.join("knowledge")))
         .filter_map(|dir| knowledge::KnowledgePack::load(&dir).ok())
         .collect();
     let experiences = knowledge::load_project_experiences(&config.home_dir, project_id);
@@ -2023,6 +2025,11 @@ mod exec_tests {
         )
         .unwrap();
 
+        let installed = home.path().join("knowledge/card-payments");
+        std::fs::create_dir_all(&installed).unwrap();
+        std::fs::write(installed.join("pack.yaml"), "name: card-payments\nversion: 1.0.0\n").unwrap();
+        std::fs::write(installed.join("pay.md"), "# explore_surface with cards\n\nPay twice, expect one charge.\n").unwrap();
+
         let cfg = EngineConfig {
             home_dir: home.path().to_path_buf(),
             knowledge_pack: pack_dir.path().to_path_buf(),
@@ -2098,6 +2105,7 @@ mod exec_tests {
         let user_a = msgs_a[1].content.as_text();
         assert!(user_a.contains("Order missing after page reload"), "{user_a}");
         assert!(user_a.contains("explore_surface Guide"));
+        assert!(user_a.contains("explore_surface with cards"), "an installed pack reaches the agent");
 
         // Project B must not receive Project A's experiences.
         let msgs_b = assemble_agent_messages_with_memory(
