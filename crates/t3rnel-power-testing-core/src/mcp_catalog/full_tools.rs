@@ -351,7 +351,7 @@ fn chat_and_sync() -> Vec<McpToolDef> {
         create("t3pt_chat_thread_create", "Start a chat", "Start an empty chat with the agents and return its ID for t3pt_chat_message_send.",
             vec![opt("project_id", "string", "Project it is about (UUID)"), opt("run_id", "string", "Run it is about (UUID)"), opt("title", "string", "Title of the chat").default(json!("Operator session"))],
             vec![opt("thread", "object", "The new chat with its ID").required()]),
-        read("t3pt_chat_message_list", "Read a chat", "Read all messages of one chat in order.",
+        read("t3pt_chat_message_list", "Read a chat", "Read all messages of one chat, oldest first. Get the ID of the chat from t3pt_chat_thread_list.",
             vec![thread()], vec![opt("messages", "array", "The messages").required()]),
         create("t3pt_chat_message_send", "Send a chat message",
             "Send a message to an agent and wait for its answer, which uses the model account. With an active run_id the message also guides that run, and text that starts with / is a command. To guide a run without a chat, use t3pt_run_steer.",

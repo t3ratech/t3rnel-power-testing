@@ -60,6 +60,8 @@ async fn every_default_tool_answers_as_its_schema_says() {
         faults: vec![],
     };
 
+    // The surface below is on this computer, which only a local-only server may open.
+    c.state.config.write().await.local_only = true;
     c.call("t3pt_system_check", json!({})).await;
     let project = id(&c.call("t3pt_project_create", json!({"name": "mcp-answers"})).await["id"]);
     c.call("t3pt_project_list", json!({})).await;
