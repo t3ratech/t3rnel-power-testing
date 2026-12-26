@@ -16,7 +16,8 @@
       "command": "${__dirname}/bin/t3pt-mcp",
       "args": [],
       "env": {
-        "T3PT_API": "${user_config.api_url}"
+        "T3PT_API": "${user_config.api_url}",
+        "T3PT_TOKEN": "${user_config.token}"
       }
     }
   },
@@ -26,6 +27,14 @@
       "title": "Engine API URL",
       "default": "http://127.0.0.1:8080",
       "required": true
+    },
+    "token": {
+      "type": "string",
+      "title": "Engine access token",
+      "description": "Leave empty when the engine runs in local-only mode.",
+      "sensitive": true,
+      "required": false,
+      "default": ""
     }
   }
 }
