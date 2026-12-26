@@ -157,8 +157,8 @@ pub fn build_router(mode: BugZooMode) -> Router {
     Router::new()
         .route("/", get(home_page))
         .route("/admin", get(admin_portal))
-        .route("/privacy", get(|| async { policy_page("Privacy Policy") }))
-        .route("/terms", get(|| async { policy_page("Terms of Service") }))
+        .route("/privacy", get(|| async { policy_page("Privacy Policy", "Field Tools keeps your name and address until your order arrives, and shares them with the courier only.") }))
+        .route("/terms", get(|| async { policy_page("Terms of Service", "Orders ship within three days. You may return any tool within 30 days for a full refund.") }))
         .route("/flutter/consumer", get(flutter_consumer_page))
         .route("/flutter/provider", get(flutter_provider_page))
         .route("/flutter/admin", get(flutter_admin_page))
@@ -196,12 +196,12 @@ pub async fn spawn_bugzoo(mode: BugZooMode) -> anyhow::Result<(SocketAddr, JoinH
 }
 
 /// The pages the shop links to, without faults in either version.
-fn policy_page(title: &str) -> Response {
+fn policy_page(title: &str, text: &str) -> Response {
     let html = format!(
         r#"<!doctype html>
 <html lang="en">
   <head><meta charset="utf-8" /><title>{title} - Field Tools</title></head>
-  <body><main><h1>{title}</h1><p>Field Tools keeps no personal data.</p><a href="/">Home</a></main></body>
+  <body><main><h1>{title}</h1><p>{text}</p><a href="/">Home</a></main></body>
 </html>"#
     );
     Html(html).into_response()
