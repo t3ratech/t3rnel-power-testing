@@ -1,6 +1,6 @@
 {
   "name": "t3pt",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "T3rnel Power Testing verification extension for Gemini CLI",
   "mcpServers": {
     "t3pt": {

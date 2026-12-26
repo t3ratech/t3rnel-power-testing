@@ -3,7 +3,7 @@ plugin:
   id: "zw.co.t3rnel.plugin.power-testing"
   type: "connector"
   name: "T3rnel Power Testing"
-  version: "0.1.5"
+  version: "0.1.6"
   min_t3rnel_version: "0.6.4"
   targets: ["linux-x86_64"]
   publisher: "t3rnel"

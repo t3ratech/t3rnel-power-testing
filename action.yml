@@ -16,7 +16,7 @@ inputs:
     default: "."
   version:
     description: The t3pt-runner version to use.
-    default: "0.1.5"
+    default: "0.1.6"
 runs:
   using: composite
   steps:

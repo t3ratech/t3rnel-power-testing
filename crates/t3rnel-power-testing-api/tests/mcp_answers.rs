@@ -92,6 +92,20 @@ async fn every_default_tool_answers_as_its_schema_says() {
         c.call("t3pt_report_get", json!({"run_id": run, "format": format})).await;
     }
 
+    // What the descriptions say about a repeated name, a repeated text and an unknown ID.
+    let again = json!({"project_id": project, "name": "web", "base": "http://127.0.0.1:9"});
+    c.call("t3pt_surface_create", again).await;
+    let surfaces = c.call("t3pt_surface_list", json!({"project_id": project})).await;
+    assert_eq!(surfaces["surfaces"].as_array().map(Vec::len), Some(2));
+    let spec = json!({"project_id": project, "title": "Spec", "body": "# Shop\n\nAn order has one owner.\n"});
+    let stored = c.call("t3pt_document_add", spec.clone()).await;
+    assert_eq!(c.call("t3pt_document_add", spec).await["id"], stored["id"]);
+    let unknown = uuid::Uuid::new_v4().to_string();
+    assert!(c.faults.is_empty(), "{}", c.faults.join("\n"));
+    c.call("t3pt_gate_get", json!({"run_id": unknown})).await;
+    c.call("t3pt_finding_get", json!({"id": unknown})).await;
+    assert_eq!(std::mem::take(&mut c.faults).len(), 2, "an unknown ID must be an error");
+
     let question: InboxQuestion = serde_json::from_value(json!({
         "id": t3rnel_power_testing_core::InboxId::new(), "project_id": project, "run_id": run,
         "question": "Which account may I use?", "options": ["The test account"], "blocking": true,
