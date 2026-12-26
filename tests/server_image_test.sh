@@ -40,6 +40,29 @@ page="$({
 if grep -q 'Page Title: T3rnel' <<<"$page"; then echo "ok   its browser opens a page"; else echo "FAIL its browser did not open the page: $page"; exit 1; fi
 compose down -v
 
+# The bundle for a network without internet: every image is removed first, and the containers cannot reach out.
+bundle="$(mktemp -d)"
+"$root/scripts/offline-bundle.sh" "$tag" "$bundle"
+docker save "$image" --output "$bundle/keep.tar"
+docker image rm --force "$image" postgres:16-alpine >/dev/null
+tar -xzf "$bundle/t3pt-offline-$tag.tar.gz" -C "$bundle"
+printf 'networks:\n  default:\n    internal: true\n' > "$bundle/isolated.yml"
+export COMPOSE_PROJECT_NAME=t3pt-image-test COMPOSE_FILE="docker-compose.yml:$bundle/isolated.yml"
+"$bundle/t3pt-offline-$tag/start.sh" --wait --wait-timeout 180
+echo "ok   the offline bundle starts without a download"
+inside() { (cd "$bundle/t3pt-offline-$tag" && docker compose exec -T server node -e "$1"); }
+if inside "fetch('https://github.com', { signal: AbortSignal.timeout(5000) }).then(() => process.exit(0), () => process.exit(1))"; then
+  echo "FAIL the containers can reach the internet, so this proves nothing"; exit 1
+fi
+inside "fetch('http://127.0.0.1:8080/api/v1/projects', { headers: { authorization: 'Bearer ' + process.env.T3PT_API_TOKEN } }).then(r => process.exit(r.status === 200 ? 0 : 1))"
+echo "ok   it answers with no internet to reach"
+echo changed >> "$bundle/t3pt-offline-$tag/docker-compose.yml"
+if "$bundle/t3pt-offline-$tag/start.sh" >/dev/null 2>&1; then echo "FAIL a changed bundle was started"; exit 1; fi
+echo "ok   a changed bundle is refused"
+unset COMPOSE_PROJECT_NAME COMPOSE_FILE
+compose down -v
+docker image inspect "$image" >/dev/null 2>&1 || docker load --input "$bundle/keep.tar"
+
 kind create cluster --name t3pt-image-test --wait 120s
 kind load docker-image "$image" --name t3pt-image-test
 kubectl create deployment postgres --image=postgres:16-alpine --dry-run=client -o yaml \

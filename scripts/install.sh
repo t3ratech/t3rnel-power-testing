@@ -20,7 +20,6 @@ REPO="${T3PT_RELEASE_REPO:-t3ratech/t3rnel-power-testing}"
 BINARIES=(t3pt t3pt-server t3pt-worker t3pt-mcp t3pt-plugin t3pt-runner)
 # Pinned release signing public key (override only for test fixtures via T3PT_MINISIGN_PUBKEY)
 MINISIGN_PUBKEY="${T3PT_MINISIGN_PUBKEY:-RWRpei7ou62l9bzsO8RFZgJUObPUkJY47NZuaV3A5ZMng/NYRVXq4Wag}"
-REQUIRE_SIG="${T3PT_REQUIRE_SIG:-0}"
 
 VERSION=""
 PREFIX="$HOME/.local"
@@ -29,6 +28,23 @@ ASSUME_YES=0
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 err() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; }
+
+# The same check minisign makes. A key is 2 bytes of algorithm, 8 of key number and 32 of Ed25519 key; a signature
+# is 2 bytes of algorithm ("ED": of the file's BLAKE2b hash, "Ed": of the file itself), 8 of key number and 64 of signature.
+signed_with_openssl() {
+  local signed="$pkg"
+  printf '%s' "$MINISIGN_PUBKEY" | base64 -d > sig.key && sed -n 2p "$pkg.minisig" | base64 -d > sig.raw || return 1
+  [[ "$(wc -c < sig.key)" -eq 42 && "$(wc -c < sig.raw)" -eq 74 ]] || return 1
+  cmp -s <(tail -c +3 sig.key | head -c 8) <(tail -c +3 sig.raw | head -c 8) || return 1
+  { printf '\x30\x2a\x30\x05\x06\x03\x2b\x65\x70\x03\x21\x00'; tail -c 32 sig.key; } > sig.der
+  tail -c 64 sig.raw > sig.bin
+  case "$(head -c 2 sig.raw)" in
+    ED) openssl dgst -blake2b512 -binary "$pkg" > sig.hash || return 1; signed=sig.hash ;;
+    Ed) ;;
+    *) return 1 ;;
+  esac
+  openssl pkeyutl -verify -pubin -inkey sig.der -keyform DER -rawin -in "$signed" -sigfile sig.bin >/dev/null 2>&1
+}
 
 usage() { sed -n '2,/^set -euo/p' "$0" | sed 's/^# \{0,1\}//;/^set -euo/d'; exit "${1:-0}"; }
 
@@ -99,20 +115,16 @@ else
   exit 1
 fi
 
-if [[ -n "$MINISIGN_PUBKEY" ]]; then
-  if ! command -v minisign >/dev/null 2>&1; then
-    if [[ "$REQUIRE_SIG" == "1" ]]; then
-      err "minisign binary is required to verify release signature"; exit 1
-    fi
-    log "warning: minisign not found; skipping signature verification"
-  else
-    curl -fsSL --retry 3 -o "$pkg.minisig" "$base/download/v${VERSION}/$pkg.minisig" || {
-      err "failed to download release signature ($pkg.minisig)"; exit 1; }
-    minisign -Vm "$pkg" -P "$MINISIGN_PUBKEY" || {
-      err "minisign signature verification failed"; exit 1; }
-    log "minisign signature verified"
-  fi
+curl -fsSL --retry 3 -o "$pkg.minisig" "$base/download/v${VERSION}/$pkg.minisig" || {
+  err "failed to download release signature ($pkg.minisig)"; exit 1; }
+if command -v minisign >/dev/null 2>&1; then
+  minisign -Vm "$pkg" -P "$MINISIGN_PUBKEY" || { err "minisign signature verification failed"; exit 1; }
+elif openssl version 2>/dev/null | grep -qE '^OpenSSL ([3-9]|[1-9][0-9])\.'; then
+  signed_with_openssl || { err "signature verification failed"; exit 1; }
+else
+  err "cannot check the release signature: install minisign or OpenSSL 3, then run this again"; exit 1
 fi
+log "signature verified"
 
 tar -xzf "$pkg"
 root="$(find . -maxdepth 1 -type d -name 't3pt-*' | head -1)"
