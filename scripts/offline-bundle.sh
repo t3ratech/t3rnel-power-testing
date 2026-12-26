@@ -32,6 +32,7 @@ docker load --input images.tar.gz
 docker compose up --detach --pull never "$@"
 START
 chmod +x "$work/$name/start.sh"
-(cd "$work/$name" && find . -type f ! -name SHA512SUMS -print0 | sort -z | xargs -0 sha512sum > SHA512SUMS)
+(cd "$work/$name" && find . -type f -print0 | sort -z | xargs -0 sha512sum) > "$work/sums"
+mv "$work/sums" "$work/$name/SHA512SUMS"
 tar -czf "$out/$name.tar.gz" -C "$work" "$name"
 (cd "$out" && sha512sum "$name.tar.gz" | tee "$name.tar.gz.sha512")
