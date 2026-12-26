@@ -2,7 +2,7 @@
   "name": "t3rnel-power-testing",
   "displayName": "T3rnel Power Testing",
   "description": "See the test runs and findings of your T3rnel Power Testing engine beside your code.",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "publisher": "t3ratech",
   "license": "Apache-2.0",
   "icon": "icon.png",

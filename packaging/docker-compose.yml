@@ -1,3 +1,5 @@
+# Starts the released engine with its database:
+#   T3PT_PG_PASSWORD=... T3PT_API_TOKEN=... T3PT_VAULT_MASTER_KEY=... docker compose -f packaging/docker-compose.yml up -d
 services:
   postgres:
     image: postgres:16-alpine
@@ -15,9 +17,7 @@ services:
       retries: 10
 
   server:
-    build:
-      context: ..
-      dockerfile: packaging/docker/Dockerfile
+    image: ghcr.io/t3ratech/t3pt:${T3PT_VERSION:-0.1.7}
     restart: unless-stopped
     depends_on:
       postgres:
@@ -32,7 +32,10 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
-      - t3pt_artefacts:/var/lib/t3pt/artefacts
+      - t3pt_data:/var/lib/t3pt
+    tmpfs:
+      - /tmp
+    shm_size: 512mb
     read_only: true
     security_opt:
       - no-new-privileges:true
@@ -40,9 +43,7 @@ services:
       - ALL
 
   worker:
-    build:
-      context: ..
-      dockerfile: packaging/docker/Dockerfile
+    image: ghcr.io/t3ratech/t3pt:${T3PT_VERSION:-0.1.7}
     restart: unless-stopped
     entrypoint: ["/usr/local/bin/t3pt-worker"]
     depends_on:
@@ -54,7 +55,10 @@ services:
       T3PT_LLM_API_KEY: ${T3PT_LLM_API_KEY:-}
       T3PT_LLM_BASE_URL: ${T3PT_LLM_BASE_URL:-https://api.openai.com/v1}
     volumes:
-      - t3pt_artefacts:/var/lib/t3pt/artefacts
+      - t3pt_data:/var/lib/t3pt
+    tmpfs:
+      - /tmp
+    shm_size: 512mb
     read_only: true
     security_opt:
       - no-new-privileges:true
@@ -63,4 +67,4 @@ services:
 
 volumes:
   t3pt_pg_data:
-  t3pt_artefacts:
+  t3pt_data:

@@ -2,7 +2,7 @@ replicaCount: 1
 
 image:
   repository: ghcr.io/t3ratech/t3pt
-  tag: "0.1.6"
+  tag: "0.1.7"
   pullPolicy: IfNotPresent
 
 service:
@@ -13,7 +13,11 @@ env:
   T3PT_BIND: "0.0.0.0:8080"
   T3PT_EMBEDDED_WORKER: "true"
 
+# A secret you create, holding DATABASE_URL, T3PT_API_TOKEN and T3PT_VAULT_MASTER_KEY.
 existingSecret: "t3pt-secrets"
+
+# Room for screenshots, reports and other evidence.
+storage: 10Gi
 
 securityContext:
   runAsNonRoot: true

@@ -18,7 +18,15 @@ Linux (x86-64 or ARM), with PostgreSQL 16 or newer:
 curl -fsSL https://raw.githubusercontent.com/t3ratech/t3rnel-power-testing/main/scripts/install.sh | bash
 ```
 
-The installer checks the SHA-512 of the download, and its [minisign](https://jedisct1.github.io/minisign/) signature when `minisign` is installed. It then prints what to set before the first start. `.deb` and `.rpm` packages are on the [releases page](https://github.com/t3ratech/t3rnel-power-testing/releases). On other systems, build from source.
+The installer checks the SHA-512 of the download, and its [minisign](https://jedisct1.github.io/minisign/) signature when `minisign` is installed. It then prints what to set before the first start. `.deb` and `.rpm` packages are on the [releases page](https://github.com/t3ratech/t3rnel-power-testing/releases). On other systems, use the container image or build from source.
+
+| With | How |
+|---|---|
+| Homebrew on Linux | `brew install t3ratech/tap/t3pt` |
+| Docker, with its database | Set `T3PT_PG_PASSWORD`, `T3PT_API_TOKEN` and `T3PT_VAULT_MASTER_KEY`, then `docker compose -f packaging/docker-compose.yml up -d` |
+| Kubernetes | `helm install t3pt oci://ghcr.io/t3ratech/charts/t3pt`, with a secret named `t3pt-secrets` that holds `DATABASE_URL`, `T3PT_API_TOKEN` and `T3PT_VAULT_MASTER_KEY` |
+
+The container image, `ghcr.io/t3ratech/t3pt`, has a browser in it for testing websites. Everything else needs one on the same computer.
 
 ## See findings in your editor
 

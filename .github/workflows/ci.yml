@@ -70,6 +70,30 @@ jobs:
       - name: Scan a vulnerable project with the real scanners
         run: docker run --rm -v "$PWD:$PWD:ro" --entrypoint "$TEST_PROGRAM" t3pt-runner:test --ignored --nocapture
 
+  server-image:
+    # The image's own Linux has an older glibc than ubuntu-latest.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Build the programs, the console and the image
+        run: |
+          set -euo pipefail
+          cargo build -p t3pt -p t3pt-server -p t3pt-worker -p t3pt-mcp
+          (cd console && npm ci --no-workspaces && npm run build)
+          mkdir -p image/amd64/bin
+          cp target/debug/{t3pt,t3pt-server,t3pt-worker,t3pt-mcp} image/amd64/bin/
+          strip image/amd64/bin/*
+          cp -r console/dist image/amd64/console
+          cp packaging/docker/mcp-server-playwright image/
+          docker build -f packaging/docker/Dockerfile --build-arg TARGETARCH=amd64 -t ghcr.io/t3ratech/t3pt:test image
+      - name: Start it with the compose file and with the Helm chart
+        run: tests/server_image_test.sh test
+
   supply-chain:
     runs-on: ubuntu-latest
     steps:
