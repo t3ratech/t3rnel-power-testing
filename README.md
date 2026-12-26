@@ -37,6 +37,10 @@ The installer checks the SHA-512 of the download, and its [minisign](https://jed
 
 If the server needs a token, add `T3PT_TOKEN` to `env`.
 
+It is listed in the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.t3ratech/t3rnel-power-testing) as `io.github.t3ratech/t3rnel-power-testing`, and on Glama, where you can browse its tools and quality score:
+
+[![T3rnel Power Testing on Glama](https://glama.ai/mcp/servers/t3ratech/t3rnel-power-testing/badges/score.svg)](https://glama.ai/mcp/servers/t3ratech/t3rnel-power-testing)
+
 ## Build from source
 
 Prerequisites: Rust (stable), PostgreSQL 16+, and Node 20+ (for the console UI and MCP browser bridges).
