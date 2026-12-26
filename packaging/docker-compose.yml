@@ -31,6 +31,11 @@ services:
       T3PT_LLM_BASE_URL: ${T3PT_LLM_BASE_URL:-https://api.openai.com/v1}
     ports:
       - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/api/v1/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
     volumes:
       - t3pt_data:/var/lib/t3pt
     tmpfs:
@@ -47,7 +52,7 @@ services:
     restart: unless-stopped
     entrypoint: ["/usr/local/bin/t3pt-worker"]
     depends_on:
-      postgres:
+      server:
         condition: service_healthy
     environment:
       DATABASE_URL: postgres://t3pt:${T3PT_PG_PASSWORD}@postgres:5432/t3pt
