@@ -1,0 +1,59 @@
+# Appendix B — Adversarial Input & Boundary Payload Battery
+# Used by input-fuzzer, red-team, and deterministic fuzz sweeps.
+version: 1
+classes:
+  empty_whitespace:
+    description: Missing, null-like, and zero-width whitespace edge cases
+    payloads:
+      - ""
+      - "   "
+      - "\t\r\n"
+      - "\u200B\uFEFF"
+  length_boundaries:
+    description: Exact 1-char, 255/256 boundary, and 64KiB stress inputs
+    payloads:
+      - "a"
+      - "x255_boundary_string"
+      - "x65536_oversized_string"
+  unicode_and_rtl:
+    description: Diacritics, CJK, RTL Arabic/Hebrew, emojis, and bidi override checks
+    payloads:
+      - "مرحبا بالعالم"
+      - "שלום עולם"
+      - "Café naïve résumé — 日本語テスト — 🚀🧪"
+      - "\u202Ereversed_bidi_test"
+  format_and_markup:
+    description: Unescaped HTML, script tags, SVG onload, and template expressions
+    payloads:
+      - "<script>window.__t3pt_xss=1</script>"
+      - "\"><img src=x onerror=alert(1)>"
+      - "{{7*7}} ${7*7} #{7*7}"
+  injection_probes:
+    description: Safe non-destructive SQLi, path traversal, SSRF, and CRLF detection strings
+    payloads:
+      - "' OR '1'='1' --"
+      - "1; SELECT 1--"
+      - "../../../../etc/passwd"
+      - "http://169.254.169.254/latest/meta-data/"
+      - "test\r\nX-Injected-Header: t3pt"
+  numeric_and_money:
+    description: Zero, negative, sub-cent float, NaN/Infinity, and 64-bit overflow boundaries
+    payloads:
+      - "0"
+      - "-1"
+      - "0.001"
+      - "9999999999999999"
+      - "NaN"
+      - "Infinity"
+  date_and_timezone:
+    description: Leap day, Y2K38 boundary, DST gap, and invalid calendar inputs
+    payloads:
+      - "2024-02-29T23:59:59Z"
+      - "2038-01-19T03:14:08Z"
+      - "2026-02-30"
+  authz_and_idor:
+    description: Adjacent identifier swaps, role escalation flags, and stripped tokens
+    payloads:
+      - "id=00000000-0000-0000-0000-000000000001"
+      - "{\"role\":\"admin\",\"is_admin\":true}"
+      - ""

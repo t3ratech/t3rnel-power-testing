@@ -1,0 +1,5 @@
+name: t3rnel-power-testing-default
+version: 0.1.0
+description: Baseline knowledge pack — testing principles, journey authoring, finding quality.
+include:
+  - "*.md"

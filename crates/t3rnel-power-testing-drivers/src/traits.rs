@@ -1,0 +1,250 @@
+//! Driver traits and normalized snapshot/action models.
+
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Capabilities {
+    pub can_navigate: bool,
+    pub can_snapshot: bool,
+    pub can_screenshot: bool,
+    pub can_click: bool,
+    pub can_fill: bool,
+    pub can_type: bool,
+    pub can_select: bool,
+    pub can_press: bool,
+    pub can_evaluate: bool,
+    pub can_wait: bool,
+    pub can_record: bool,
+    pub can_set_network: bool,
+    pub can_set_geolocation: bool,
+    pub can_set_headers: bool,
+    pub can_intercept: bool,
+    pub can_vault_login: bool,
+    #[serde(default)]
+    pub extra_tools: Vec<String>,
+}
+
+impl Capabilities {
+    pub fn web_full() -> Self {
+        Self {
+            can_navigate: true,
+            can_snapshot: true,
+            can_screenshot: true,
+            can_click: true,
+            can_fill: true,
+            can_type: true,
+            can_select: true,
+            can_press: true,
+            can_evaluate: true,
+            can_wait: true,
+            can_record: true,
+            can_set_network: true,
+            can_set_geolocation: true,
+            can_set_headers: true,
+            can_intercept: true,
+            can_vault_login: true,
+            extra_tools: vec![],
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Element {
+    pub reference: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placeholder: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub href: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selector: Option<String>,
+    /// What the control is showing: "expanded", "unchecked", "disabled", "opens a menu".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bounds: Option<Bounds>,
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default)]
+    pub visible: bool,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub struct Bounds {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Snapshot {
+    pub url: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub text_digest: String,
+    #[serde(default)]
+    pub elements: Vec<Element>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub a11y_tree: Option<String>,
+    #[serde(default)]
+    pub console_errors: Vec<String>,
+    #[serde(default)]
+    pub failed_requests: Vec<FailedRequest>,
+    #[serde(default)]
+    pub build: Option<serde_json::Value>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FailedRequest {
+    pub url: String,
+    pub status: Option<u16>,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case")]
+pub enum DriverAction {
+    Navigate { url: String },
+    Click { reference: String },
+    ClickText { text: String },
+    Fill { reference: String, value: String },
+    Type { reference: Option<String>, text: String },
+    Select { reference: String, value: String },
+    Press { key: String },
+    Scroll { direction: ScrollDir, amount: Option<u32> },
+    WaitFor { description: String, timeout_ms: u64 },
+    Evaluate { script: String },
+    Screenshot,
+    Back,
+    Forward,
+    Reload,
+    SetViewport {
+        width: u32,
+        height: u32,
+        device_scale: Option<f64>,
+        mobile: Option<bool>,
+    },
+    SetLocale { locale: String },
+    SetTheme { theme: String },
+    SetGeolocation { lat: f64, lon: f64 },
+    SetNetworkCondition { profile: String },
+    SetExtraHeaders { headers: BTreeMap<String, String> },
+    EmulateMedia { features: BTreeMap<String, String> },
+    SetCookie {
+        name: String,
+        value: String,
+        domain: Option<String>,
+        path: Option<String>,
+    },
+    ClearCookies,
+    VaultLogin { entry: String },
+    Tap { x: f64, y: f64 },
+    Swipe { from: (f64, f64), to: (f64, f64) },
+    InputText { text: String },
+    KeyEvent { key: String },
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScrollDir {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ActResult {
+    pub ok: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub snapshot: Option<Snapshot>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub screenshot_png: Option<Vec<u8>>,
+    #[serde(default)]
+    pub notes: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SessionSpec {
+    pub profile: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub viewport: Option<(u32, u32)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locale: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color_scheme: Option<String>,
+    #[serde(default)]
+    pub headed: bool,
+    #[serde(default)]
+    pub env: BTreeMap<String, String>,
+    /// Stable key (e.g. surface id) used by drivers that can persist tab
+    /// identity across runs, so a resumed test reuses its tab only when it is
+    /// still on an in-scope page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tab_key: Option<String>,
+}
+
+impl Default for SessionSpec {
+    fn default() -> Self {
+        Self {
+            profile: "default".into(),
+            start_url: None,
+            viewport: Some((1280, 800)),
+            locale: None,
+            color_scheme: None,
+            headed: false,
+            env: Default::default(),
+            tab_key: None,
+        }
+    }
+}
+
+#[async_trait::async_trait]
+pub trait SurfaceDriver {
+    fn name(&self) -> &'static str;
+    async fn capabilities(&self) -> Capabilities;
+    async fn open(&mut self, session: SessionSpec) -> Result<(), DriverError>;
+    async fn snapshot(&mut self) -> Result<Snapshot, DriverError>;
+    async fn act(&mut self, action: DriverAction) -> Result<ActResult, DriverError>;
+    async fn close(&mut self) -> Result<(), DriverError>;
+}
+
+pub type BoxedDriver = Box<dyn SurfaceDriver + Send + Sync>;
+
+#[derive(Debug, thiserror::Error)]
+pub enum DriverError {
+    #[error("driver not available: {0}")]
+    Unavailable(String),
+    #[error("tool failed: {0}")]
+    Tool(String),
+    #[error("timeout waiting for {0}")]
+    Timeout(String),
+    #[error("session closed")]
+    Closed,
+    #[error("unsupported action for this driver: {0}")]
+    Unsupported(String),
+    #[error("transport: {0}")]
+    Transport(String),
+}
+
+impl DriverError {
+    /// Whether the tester's own connection to the browser or device is gone. Such an error says
+    /// nothing about the system under test.
+    pub fn is_connection_lost(&self) -> bool {
+        matches!(self, Self::Closed | Self::Transport(_) | Self::Unavailable(_))
+    }
+}

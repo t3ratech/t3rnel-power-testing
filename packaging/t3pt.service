@@ -1,0 +1,51 @@
+[Unit]
+Description=T3rnel Power Testing Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=t3pt
+Group=t3pt
+ExecStart=/usr/bin/t3pt-server --bind 127.0.0.1:8080 --console-dir /usr/share/t3pt/console
+Restart=on-failure
+RestartSec=3
+# Only this computer can reach the address above, so no token is asked for.
+Environment=T3PT_LOCAL_ONLY=1
+Environment=HOME=/var/lib/t3pt
+# Needed before the first start (PostgreSQL 16 or newer):
+# Environment=DATABASE_URL=postgres://user:pass@host/db
+# Environment=T3PT_VAULT_MASTER_KEY=change-me
+StateDirectory=t3pt
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/t3pt
+UMask=0077
+
+# The service writes only to its state directory and holds no privileges.
+# MemoryDenyWriteExecute and a user-namespace ban are left out: the browser it starts needs both.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+RemoveIPC=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+SystemCallArchitectures=native
+# @mount is for the browser's own sandbox: without it Chrome stops at start.
+SystemCallFilter=@system-service @sandbox @mount
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

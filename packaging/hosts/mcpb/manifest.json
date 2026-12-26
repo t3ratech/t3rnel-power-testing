@@ -1,0 +1,31 @@
+{
+  "manifest_version": "0.2",
+  "name": "t3pt",
+  "display_name": "T3rnel Power Testing",
+  "version": "0.1.3",
+  "description": "Autonomous multi-agent quality verification over REST/SSE and MCP.",
+  "author": {
+    "name": "T3ratech",
+    "url": "https://t3ratech.co.zw"
+  },
+  "license": "Apache-2.0",
+  "server": {
+    "type": "binary",
+    "entry_point": "bin/t3pt-mcp",
+    "mcp_config": {
+      "command": "${__dirname}/bin/t3pt-mcp",
+      "args": [],
+      "env": {
+        "T3PT_API": "${user_config.api_url}"
+      }
+    }
+  },
+  "user_config": {
+    "api_url": {
+      "type": "string",
+      "title": "Engine API URL",
+      "default": "http://127.0.0.1:8080",
+      "required": true
+    }
+  }
+}

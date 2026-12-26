@@ -1,0 +1,69 @@
+# T3rnel Power Testing
+
+**An autonomous, multi-agent quality platform for websites, mobile apps, APIs, MCP servers, and messaging channels.** Give it a project's specs and target surfaces and it maps flows, executes cross-surface journeys, proves findings across independent contexts, compiles mutation-checked regression suites, and evaluates an explicit readiness gate.
+
+## Architecture highlights
+
+- **Agents reason; Rust asserts.** Models plan exploration and judge ambiguous UX/copy issues while deterministic Rust enforces budgets, scope gates, network checks, accessibility/security checks, and scoring.
+- **PostgreSQL-backed durability.** All state, observations, hash-chained event ledgers, findings, and prompts live in PostgreSQL (standard Postgres 16+ or Neon).
+- **Credential vault and tamper-evident logs.** Credentials in the write-only vault use Argon2id/HKDF-SHA512 key derivation and XChaCha20-Poly1305 AEAD envelope encryption backed by an explicit master key (OS keyring, `0600` key file, or `T3PT_VAULT_MASTER_KEY`). Scope attestations are signed with HMAC-SHA512 and event logs are SHA-512 hash-chained.
+- **Rust backend + thin React console.** All orchestration, A2A dispatch, gateway policy, drivers, scanners, and storage run in native Rust (`crates/` and `bins/`). Node.js is used for the Vite/React console (`console/`) and external MCP browser bridges.
+- **22 specialised agent roles & A2A.** Exposed over versioned REST/SSE (`/api/v1/*`) and per-role JSON-RPC 2.0 endpoints (`/a2a/<role>/`).
+
+## Install
+
+Linux (x86-64 or ARM), with PostgreSQL 16 or newer:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/t3ratech/t3rnel-power-testing/main/scripts/install.sh | bash
+```
+
+The installer checks the SHA-512 of the download, and its [minisign](https://jedisct1.github.io/minisign/) signature when `minisign` is installed. It then prints what to set before the first start. Archives for macOS (Apple silicon) and `.deb` and `.rpm` packages are on the [releases page](https://github.com/t3ratech/t3rnel-power-testing/releases).
+
+## Build from source
+
+Prerequisites: Rust (stable), PostgreSQL 16+, and Node 20+ (for the console UI and MCP browser bridges).
+
+```bash
+cp .env.example .env
+# Set DATABASE_URL and either configure T3PT_VAULT_KEY_FILE (~/.t3pt/vault.key, mode 0600)
+# or T3PT_VAULT_MASTER_KEY, plus a strong T3PT_API_TOKEN (or T3PT_LOCAL_ONLY=1 while it listens only on 127.0.0.1).
+
+# 1. Start the Rust API, A2A routers, and embedded task worker
+cargo run -p t3pt-server
+
+# 2. In another terminal, start the React console on http://127.0.0.1:3000
+npm install
+npm run dev
+```
+
+Verify the workspace build and tests:
+
+```bash
+cargo check --workspace
+cargo test --workspace
+```
+
+Use the CLI client or MCP server:
+
+```bash
+cargo run -p t3pt -- health
+cargo run -p t3pt -- probes
+cargo run -p t3pt-mcp
+```
+
+## Documentation
+
+- [User guide](docs/user-guide.md)
+- [Configuration and CLI reference](docs/cli-reference.md)
+- [Architecture overview](docs/architecture.md)
+- [Contributing](CONTRIBUTING.md)
+- [Security policy](SECURITY.md)
+
+## Responsible use
+
+Only run active testing, security sweeps, and fuzzing against systems you own or are explicitly authorised to test. Scope registration, ownership verification, and action-class gates block unverified targets and adversarial actions on production surfaces.
+
+## Licence
+
+Licensed under the [Apache License, Version 2.0](LICENSE). See [NOTICE](NOTICE) and [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md).

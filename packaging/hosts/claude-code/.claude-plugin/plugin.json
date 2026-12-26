@@ -1,0 +1,11 @@
+{
+  "name": "t3pt",
+  "version": "0.1.3",
+  "description": "Autonomous multi-agent quality, accessibility, and verification suite for web, mobile, API, and MCP surfaces.",
+  "author": {
+    "name": "T3ratech"
+  },
+  "repository": "https://github.com/t3ratech/t3rnel-power-testing",
+  "license": "Apache-2.0",
+  "mcpServers": "./.mcp.json"
+}

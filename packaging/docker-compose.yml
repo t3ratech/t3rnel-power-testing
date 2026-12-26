@@ -1,0 +1,66 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: t3pt
+      POSTGRES_USER: t3pt
+      POSTGRES_PASSWORD: ${T3PT_PG_PASSWORD:?Set T3PT_PG_PASSWORD before launching}
+    volumes:
+      - t3pt_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U t3pt -d t3pt"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  server:
+    build:
+      context: ..
+      dockerfile: packaging/docker/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://t3pt:${T3PT_PG_PASSWORD}@postgres:5432/t3pt
+      T3PT_BIND: 0.0.0.0:8080
+      T3PT_API_TOKEN: ${T3PT_API_TOKEN:?Set T3PT_API_TOKEN}
+      T3PT_VAULT_MASTER_KEY: ${T3PT_VAULT_MASTER_KEY:?Set T3PT_VAULT_MASTER_KEY}
+      T3PT_LLM_API_KEY: ${T3PT_LLM_API_KEY:-}
+      T3PT_LLM_BASE_URL: ${T3PT_LLM_BASE_URL:-https://api.openai.com/v1}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - t3pt_artefacts:/var/lib/t3pt/artefacts
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  worker:
+    build:
+      context: ..
+      dockerfile: packaging/docker/Dockerfile
+    restart: unless-stopped
+    entrypoint: ["/usr/local/bin/t3pt-worker"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://t3pt:${T3PT_PG_PASSWORD}@postgres:5432/t3pt
+      T3PT_VAULT_MASTER_KEY: ${T3PT_VAULT_MASTER_KEY:?Set T3PT_VAULT_MASTER_KEY}
+      T3PT_LLM_API_KEY: ${T3PT_LLM_API_KEY:-}
+      T3PT_LLM_BASE_URL: ${T3PT_LLM_BASE_URL:-https://api.openai.com/v1}
+    volumes:
+      - t3pt_artefacts:/var/lib/t3pt/artefacts
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  t3pt_pg_data:
+  t3pt_artefacts:

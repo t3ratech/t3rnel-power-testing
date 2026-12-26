@@ -1,0 +1,28 @@
+[package]
+name = "t3rnel-power-testing-knowledge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+t3rnel-power-testing-core = { path = "../t3rnel-power-testing-core" }
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml.workspace = true
+schemars.workspace = true
+pulldown-cmark.workspace = true
+comrak.workspace = true
+anyhow.workspace = true
+globset.workspace = true
+walkdir.workspace = true
+sha2.workspace = true
+hex.workspace = true
+base64.workspace = true
+chrono.workspace = true
+regex.workspace = true
+ed25519-dalek.workspace = true
+chacha20poly1305.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio.workspace = true

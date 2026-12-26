@@ -1,0 +1,21 @@
+[package]
+name = "t3rnel-power-testing-codegen"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+t3rnel-power-testing-core = { path = "../t3rnel-power-testing-core" }
+t3rnel-power-testing-codeindex = { path = "../t3rnel-power-testing-codeindex" }
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+regex.workspace = true
+chrono.workspace = true
+similar.workspace = true
+sha2.workspace = true
+hex.workspace = true
+tempfile.workspace = true
+
+[dev-dependencies]
+uuid.workspace = true

@@ -1,0 +1,25 @@
+[package]
+name = "t3rnel-power-testing-llm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = []
+t3rnel-gateway = []
+
+[dependencies]
+t3rnel-power-testing-core = { path = "../t3rnel-power-testing-core" }
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+reqwest.workspace = true
+async-trait.workspace = true
+futures.workspace = true
+tokio-stream.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+base64.workspace = true

@@ -1,0 +1,28 @@
+[package]
+name = "t3rnel-power-testing-host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = []
+t3rnel-gateway = ["t3rnel-power-testing-llm/t3rnel-gateway"]
+t3rnel-plugin = []
+
+[dependencies]
+t3rnel-power-testing-core = { path = "../t3rnel-power-testing-core" }
+t3rnel-power-testing-llm = { path = "../t3rnel-power-testing-llm" }
+t3rnel-power-testing-gateway = { path = "../t3rnel-power-testing-gateway" }
+t3rnel-power-testing-store = { path = "../t3rnel-power-testing-store" }
+serde.workspace = true
+serde_json.workspace = true
+async-trait.workspace = true
+thiserror.workspace = true
+anyhow.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+reqwest.workspace = true
+axum.workspace = true
+url.workspace = true

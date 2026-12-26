@@ -1,0 +1,5 @@
+{
+  "name": "T3rnel Power Testing Console",
+  "description": "Management console for T3rnel Power Testing, an autonomous multi-agent quality platform.",
+  "requestFramePermissions": []
+}

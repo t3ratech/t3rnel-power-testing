@@ -1,0 +1,48 @@
+[package]
+name = "t3rnel-power-testing-api"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+regex.workspace = true
+t3rnel-power-testing-core = { path = "../t3rnel-power-testing-core" }
+t3rnel-power-testing-store = { path = "../t3rnel-power-testing-store" }
+t3rnel-power-testing-bus = { path = "../t3rnel-power-testing-bus" }
+t3rnel-power-testing-a2a = { path = "../t3rnel-power-testing-a2a" }
+t3rnel-power-testing-agent = { path = "../t3rnel-power-testing-agent" }
+t3rnel-power-testing-bugzoo = { path = "../t3rnel-power-testing-bugzoo" }
+t3rnel-power-testing-checks = { path = "../t3rnel-power-testing-checks" }
+t3rnel-power-testing-codegen = { path = "../t3rnel-power-testing-codegen" }
+t3rnel-power-testing-conductor = { path = "../t3rnel-power-testing-conductor" }
+t3rnel-power-testing-gateway = { path = "../t3rnel-power-testing-gateway" }
+t3rnel-power-testing-host = { path = "../t3rnel-power-testing-host" }
+t3rnel-power-testing-journey = { path = "../t3rnel-power-testing-journey" }
+t3rnel-power-testing-knowledge = { path = "../t3rnel-power-testing-knowledge" }
+t3rnel-power-testing-llm = { path = "../t3rnel-power-testing-llm" }
+t3rnel-power-testing-scoring = { path = "../t3rnel-power-testing-scoring" }
+axum.workspace = true
+tower-http.workspace = true
+reqwest.workspace = true
+which.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+async-trait.workspace = true
+thiserror.workspace = true
+anyhow.workspace = true
+url.workspace = true
+tokio.workspace = true
+tokio-stream.workspace = true
+tracing.workspace = true
+futures.workspace = true
+chrono.workspace = true
+sha2.workspace = true
+hex.workspace = true
+rand.workspace = true
+zeroize.workspace = true
+uuid.workspace = true
+urlencoding.workspace = true
+utoipa.workspace = true
+
+[dev-dependencies]
+sqlx.workspace = true

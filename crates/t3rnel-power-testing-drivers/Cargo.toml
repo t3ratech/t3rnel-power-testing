@@ -1,0 +1,31 @@
+[package]
+name = "t3rnel-power-testing-drivers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+t3rnel-power-testing-core = { path = "../t3rnel-power-testing-core" }
+serde.workspace = true
+serde_json.workspace = true
+async-trait.workspace = true
+thiserror.workspace = true
+anyhow.workspace = true
+tokio.workspace = true
+futures.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+reqwest.workspace = true
+tokio-tungstenite.workspace = true
+url.workspace = true
+urlencoding.workspace = true
+base64.workspace = true
+sha2.workspace = true
+hex.workspace = true
+which.workspace = true
+tempfile.workspace = true
+walkdir.workspace = true
+
+[dev-dependencies]
+axum.workspace = true

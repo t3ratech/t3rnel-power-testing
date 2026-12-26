@@ -1,0 +1,92 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/t3rnel-power-testing-core",
+    "crates/t3rnel-power-testing-store",
+    "crates/t3rnel-power-testing-bus",
+    "crates/t3rnel-power-testing-a2a",
+    "crates/t3rnel-power-testing-llm",
+    "crates/t3rnel-power-testing-agent",
+    "crates/t3rnel-power-testing-gateway",
+    "crates/t3rnel-power-testing-drivers",
+    "crates/t3rnel-power-testing-journey",
+    "crates/t3rnel-power-testing-checks",
+    "crates/t3rnel-power-testing-codeindex",
+    "crates/t3rnel-power-testing-codegen",
+    "crates/t3rnel-power-testing-knowledge",
+    "crates/t3rnel-power-testing-scoring",
+    "crates/t3rnel-power-testing-conductor",
+    "crates/t3rnel-power-testing-host",
+    "crates/t3rnel-power-testing-api",
+    "crates/t3rnel-power-testing-interposer",
+    "crates/t3rnel-power-testing-bugzoo",
+    "crates/t3rnel-power-testing-plugin",
+    "bins/t3pt-server",
+    "bins/t3pt-worker",
+    "bins/t3pt",
+    "bins/t3pt-mcp",
+    "bins/t3pt-runner",
+]
+
+[workspace.package]
+version = "0.1.3"
+edition = "2021"
+license = "Apache-2.0"
+repository = "https://github.com/t3ratech/t3rnel-power-testing"
+
+[workspace.dependencies]
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+schemars = { version = "0.8", features = ["derive", "chrono"] }
+anyhow = "1"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v7", "serde"] }
+sha2 = "0.10"
+hmac = "0.12"
+hkdf = "0.12"
+chacha20poly1305 = { version = "0.10", features = ["std"] }
+ed25519-dalek = "2"
+x25519-dalek = { version = "2", features = ["static_secrets"] }
+argon2 = "0.5"
+zeroize = { version = "1.8", features = ["derive"] }
+rand = "0.8"
+hex = "0.4"
+base64 = "0.22"
+futures = "0.3"
+tokio-stream = { version = "0.1", features = ["sync"] }
+async-trait = "0.1"
+clap = { version = "4", features = ["derive", "env"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
+tokio-tungstenite = { version = "0.26", features = ["rustls-tls-webpki-roots"] }
+rustls = { version = "0.23", features = ["aws_lc_rs"] }
+axum = { version = "0.8", features = ["macros"] }
+tower = "0.5"
+tower-http = { version = "0.6", features = ["cors", "trace", "fs"] }
+sqlx = { version = "0.8", features = ["runtime-tokio-rustls", "postgres", "uuid", "chrono", "json", "migrate"] }
+utoipa = { version = "5", features = ["axum_extras", "chrono", "uuid"] }
+pulldown-cmark = { version = "0.13", default-features = false, features = ["serde", "html"] }
+comrak = "0.31"
+jsonschema = { version = "0.30", default-features = false }
+regex = "1"
+url = "2"
+urlencoding = "2"
+tempfile = "3"
+walkdir = "2"
+globset = "0.4"
+ignore = "0.4"
+similar = "2"
+which = "7"
+askama = "0.12"
+
+[profile.dev]
+debug = 0
+
+[profile.release-fast]
+inherits = "release"
+lto = "thin"
+codegen-units = 8

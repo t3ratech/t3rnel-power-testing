@@ -1,0 +1,7 @@
+# Add to ~/.codex/config.toml to enable T3rnel Power Testing MCP tools.
+[mcp_servers.t3pt]
+command = "t3pt-mcp"
+args = []
+
+[mcp_servers.t3pt.env]
+T3PT_API = "http://127.0.0.1:8080"

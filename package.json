@@ -1,0 +1,13 @@
+{
+  "name": "t3rnel-power-testing",
+  "private": true,
+  "workspaces": [
+    "console"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=t3rnel-power-testing-console",
+    "build": "npm run build --workspace=t3rnel-power-testing-console",
+    "lint": "npm run typecheck --workspace=t3rnel-power-testing-console",
+    "preview": "npm run preview --workspace=t3rnel-power-testing-console"
+  }
+}

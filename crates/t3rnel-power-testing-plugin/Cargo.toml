@@ -1,0 +1,29 @@
+[package]
+name = "t3rnel-power-testing-plugin"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "t3pt-plugin"
+path = "src/main.rs"
+
+[dependencies]
+t3rnel-power-testing-core = { path = "../t3rnel-power-testing-core" }
+t3rnel-power-testing-bus = { path = "../t3rnel-power-testing-bus" }
+t3rnel-power-testing-host = { path = "../t3rnel-power-testing-host", features = ["t3rnel-plugin"] }
+t3rnel-power-testing-api = { path = "../t3rnel-power-testing-api" }
+t3rnel-power-testing-store = { path = "../t3rnel-power-testing-store" }
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+chrono.workspace = true
+axum.workspace = true
+
+[dev-dependencies]
+reqwest.workspace = true
+tempfile.workspace = true

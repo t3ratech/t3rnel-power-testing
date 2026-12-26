@@ -1,0 +1,21 @@
+[package]
+name = "t3rnel-power-testing-interposer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+t3rnel-power-testing-core = { path = "../t3rnel-power-testing-core" }
+t3rnel-power-testing-store = { path = "../t3rnel-power-testing-store" }
+t3rnel-power-testing-gateway = { path = "../t3rnel-power-testing-gateway" }
+url.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+axum.workspace = true
+regex.workspace = true
+sha2.workspace = true
+hex.workspace = true
+reqwest.workspace = true

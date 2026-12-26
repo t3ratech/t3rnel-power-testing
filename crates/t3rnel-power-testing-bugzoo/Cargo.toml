@@ -1,0 +1,21 @@
+[package]
+name = "t3rnel-power-testing-bugzoo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+t3rnel-power-testing-core = { path = "../t3rnel-power-testing-core" }
+t3rnel-power-testing-store = { path = "../t3rnel-power-testing-store" }
+t3rnel-power-testing-checks = { path = "../t3rnel-power-testing-checks" }
+axum.workspace = true
+tokio.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+async-trait.workspace = true
+chrono.workspace = true
+regex.workspace = true
+which.workspace = true
+askama.workspace = true

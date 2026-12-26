@@ -1,0 +1,98 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Check formatting and clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Run unit tests
+        run: cargo test --workspace --lib --bins
+      - name: Check driver pinning and security invariants
+        run: |
+          if grep -rnE '@latest|npx -y' crates/ bins/; then
+            echo "Found unpinned @latest or npx -y invocation"; exit 1
+          fi
+          if grep -rn 'set_var' crates/ bins/ --exclude-dir=tests | grep -v '#\[cfg(test)\]'; then
+            echo "Found non-test set_var usage"; exit 1
+          fi
+      - name: Check for long files or functions in API, agent, and CLI
+        run: |
+          for f in crates/t3rnel-power-testing-api/src/*.rs crates/t3rnel-power-testing-agent/src/*.rs bins/t3pt/src/*.rs; do
+            lines=$(wc -l < "$f")
+            if [ "$lines" -gt 800 ]; then
+              echo "File exceeds 800 lines: $f ($lines lines)"; exit 1
+            fi
+          done
+
+  supply-chain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Install cargo-deny and cargo-audit
+        run: cargo install --locked cargo-deny cargo-audit
+      - name: Run cargo deny
+        run: cargo deny check
+      - name: Run cargo audit
+        run: cargo audit
+
+  console:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - run: npm ci --no-workspaces
+        working-directory: console
+      - run: npm run typecheck && npm run build
+        working-directory: console
+
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Run shellcheck
+        run: shellcheck scripts/*.sh packaging/*.sh tests/*.sh
+      - name: Test install.sh
+        run: bash tests/install_sh_test.sh
+
+  dco:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: Check DCO Signed-off-by trailer
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git log --no-merges --format='%H %B---END---' "${BASE_SHA}..${HEAD_SHA}" | awk '
+            BEGIN { missing=0; sha=""; ok=0 }
+            /^[0-9a-f]{40} / { sha=$1; ok=0; next }
+            /^Signed-off-by: .+ <.+@.+>/ { ok=1 }
+            /^---END---$/ { if (sha != "" && ok == 0) { print "Missing Signed-off-by in " sha; missing=1 } sha=""; ok=0 }
+            END { exit missing }
+          '

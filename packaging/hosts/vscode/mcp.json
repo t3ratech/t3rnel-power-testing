@@ -1,0 +1,12 @@
+{
+  "servers": {
+    "t3pt": {
+      "type": "stdio",
+      "command": "t3pt-mcp",
+      "args": [],
+      "env": {
+        "T3PT_API": "http://127.0.0.1:8080"
+      }
+    }
+  }
+}

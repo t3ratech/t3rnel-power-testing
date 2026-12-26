@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Power Testing Report — {{ run_name }}</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem; color: #1a1a1a; }
+  h1 { font-size: 1.4rem; }
+  h2 { font-size: 1.1rem; margin-top: 2rem; }
+  table { border-collapse: collapse; }
+  td { padding: 0.2rem 1rem 0.2rem 0; }
+  .verdict { font-weight: 700; padding: 0.25rem 0.75rem; border-radius: 4px; }
+  .verdict.PASS { background: #d7f5dd; color: #14532d; }
+  .verdict.FAIL { background: #fde2e1; color: #7f1d1d; }
+  .sev-critical, .sev-high { color: #b91c1c; font-weight: 600; }
+  .sev-medium { color: #b45309; }
+  .sev-low, .sev-info { color: #475569; }
+  .meta { color: #64748b; font-size: 0.85rem; }
+  .finding { border-top: 1px solid #e2e8f0; padding: 1rem 0; }
+  ol.repro { margin: 0.5rem 0; padding-left: 1.5rem; }
+  code { background: #f1f5f9; padding: 0.1rem 0.3rem; border-radius: 3px; }
+</style>
+</head>
+<body>
+<a href="#main-content">Skip to content</a>
+<main id="main-content">
+<h1>Power Testing Report: {{ run_name }}</h1>
+<p class="meta">
+  Run <code>{{ run_id }}</code> · state {{ run_state }} · {{ cycles }} cycles ·
+  generated {{ generated_at }}
+</p>
+<p><span class="verdict {{ verdict }}">{{ verdict }}</span></p>
+
+<h2>Summary</h2>
+<table>
+  <tr><td>Total findings</td><td>{{ summary.total_findings }}</td></tr>
+  <tr><td>Confirmed</td><td>{{ summary.confirmed }}</td></tr>
+  <tr><td>Reproduced</td><td>{{ summary.reproduced }}</td></tr>
+  <tr><td>Flaky</td><td>{{ summary.flaky }}</td></tr>
+  {% for row in severity_rows.iter() %}
+  <tr><td>Severity {{ row }}</td><td></td></tr>
+  {% endfor %}
+</table>
+
+<h2>Claim coverage</h2>
+<table>
+  <tr><td>Verified</td><td>{{ claims.verified }}</td></tr>
+  <tr><td>Violated</td><td>{{ claims.violated }}</td></tr>
+  <tr><td>Untestable</td><td>{{ claims.untestable }}</td></tr>
+  <tr><td>Not yet tested</td><td>{{ claims.not_yet_tested }}</td></tr>
+  <tr><td><strong>Coverage</strong></td><td><strong>{{ coverage_pct }}%</strong></td></tr>
+</table>
+
+{% if gate.present %}
+<h2>Gate</h2>
+<p class="verdict {% if gate.passed %}PASS{% else %}FAIL{% endif %}">{% if gate.passed %}PASS{% else %}FAIL{% endif %}</p>
+{% if !gate.reasons.is_empty() %}
+<ul>{% for r in gate.reasons.iter() %}<li>{{ r }}</li>{% endfor %}</ul>
+{% endif %}
+{% endif %}
+
+<h2>Findings ({{ findings.len() }})</h2>
+{% for f in findings.iter() %}
+<div class="finding">
+  <strong>
+    <span class="sev-{{ f.severity }}">[{{ f.severity|upper }}]</span>
+    {{ f.title }}
+    <span class="meta">· {{ f.status }} · {{ f.source }}</span>
+  </strong>
+  <p>{{ f.description }}</p>
+  {% if !f.module.is_empty() %}<p class="meta">Module: {{ f.module }}</p>{% endif %}
+  {% if !f.owner_hint.is_empty() %}<p class="meta">Owner hint: {{ f.owner_hint }}</p>{% endif %}
+  {% if !f.judge_line.is_empty() %}
+    <p class="meta">Judge reproduction: {{ f.judge_line }}</p>
+  {% endif %}
+  {% if !f.repro.is_empty() %}
+  <p class="meta">Steps to reproduce:</p>
+  <ol class="repro">{% for s in f.repro.iter() %}<li>{{ s }}</li>{% endfor %}</ol>
+  {% endif %}
+</div>
+{% endfor %}
+</main>
+</body>
+</html>

@@ -1,0 +1,25 @@
+[package]
+name = "t3rnel-power-testing-journey"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+t3rnel-power-testing-core = { path = "../t3rnel-power-testing-core" }
+t3rnel-power-testing-gateway = { path = "../t3rnel-power-testing-gateway" }
+t3rnel-power-testing-store = { path = "../t3rnel-power-testing-store" }
+t3rnel-power-testing-bus = { path = "../t3rnel-power-testing-bus" }
+t3rnel-power-testing-checks = { path = "../t3rnel-power-testing-checks" }
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml.workspace = true
+async-trait.workspace = true
+thiserror.workspace = true
+anyhow.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+chrono.workspace = true
+reqwest.workspace = true
+sqlx.workspace = true
+regex.workspace = true
+futures.workspace = true

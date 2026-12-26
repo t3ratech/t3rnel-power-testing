@@ -1,0 +1,24 @@
+[package]
+name = "t3pt-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+t3rnel-power-testing-core = { path = "../../crates/t3rnel-power-testing-core" }
+t3rnel-power-testing-store = { path = "../../crates/t3rnel-power-testing-store" }
+t3rnel-power-testing-bus = { path = "../../crates/t3rnel-power-testing-bus" }
+t3rnel-power-testing-a2a = { path = "../../crates/t3rnel-power-testing-a2a" }
+t3rnel-power-testing-agent = { path = "../../crates/t3rnel-power-testing-agent" }
+t3rnel-power-testing-conductor = { path = "../../crates/t3rnel-power-testing-conductor" }
+t3rnel-power-testing-host = { path = "../../crates/t3rnel-power-testing-host" }
+t3rnel-power-testing-scoring = { path = "../../crates/t3rnel-power-testing-scoring" }
+t3rnel-power-testing-api = { path = "../../crates/t3rnel-power-testing-api" }
+tokio.workspace = true
+axum.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+anyhow.workspace = true
+serde_json.workspace = true
+clap.workspace = true
+async-trait.workspace = true
