@@ -200,93 +200,111 @@ fn policy_page(title: &str) -> Response {
     let html = format!(
         r#"<!doctype html>
 <html lang="en">
-  <head><meta charset="utf-8" /><title>{title} - BugZoo Storefront</title></head>
-  <body><main><h1>{title}</h1><p>BugZoo is a test shop. It keeps no personal data.</p><a href="/">Home</a></main></body>
+  <head><meta charset="utf-8" /><title>{title} - Field Tools</title></head>
+  <body><main><h1>{title}</h1><p>Field Tools keeps no personal data.</p><a href="/">Home</a></main></body>
 </html>"#
     );
     Html(html).into_response()
 }
 
+/// The words on the home page. Both versions show the same ones, so that only the faults differ.
+struct HomeText {
+    lang: &'static str,
+    dir: &'static str,
+    shop: &'static str,
+    about: &'static str,
+    skip: &'static str,
+    nav: [&'static str; 4],
+    heading: &'static str,
+    image: &'static str,
+    search: &'static str,
+    submit: &'static str,
+    item: &'static str,
+}
+
+const ENGLISH: HomeText = HomeText {
+    lang: "en",
+    dir: "ltr",
+    shop: "Field Tools",
+    about: "Measuring tools for electricians.",
+    skip: "Skip to content",
+    nav: ["Home", "Admin Portal", "Privacy Policy", "Terms of Service"],
+    heading: "Featured Catalog",
+    image: "Yellow digital multimeter with two test leads",
+    search: "Search catalog",
+    submit: "Search",
+    item: "Digital multimeter with a two-year guarantee.",
+};
+
+const ARABIC: HomeText = HomeText {
+    lang: "ar",
+    dir: "rtl",
+    shop: "أدوات الميدان",
+    about: "أدوات قياس لفنيي الكهرباء.",
+    skip: "انتقل إلى المحتوى",
+    nav: ["الرئيسية", "بوابة الإدارة", "سياسة الخصوصية", "شروط الخدمة"],
+    heading: "المنتجات المميزة",
+    image: "جهاز قياس رقمي أصفر مع سلكي اختبار",
+    search: "ابحث في المنتجات",
+    submit: "بحث",
+    item: "جهاز قياس رقمي بضمان لمدة سنتين.",
+};
+
 async fn home_page(
     State(st): State<BugZooState>,
     Query(q): Query<HashMap<String, String>>,
 ) -> Response {
-    let locale = q.get("locale").map(String::as_str).unwrap_or("en");
-    let rtl = locale == "ar" || locale == "he";
-
-    let html = match st.mode {
-        BugZooMode::Clean => {
-            let dir_attr = if rtl { " dir=\"rtl\"" } else { " dir=\"ltr\"" };
-            format!(
-                r##"<!doctype html>
-<html lang="{locale}"{dir_attr}>
-  <head>
-    <meta charset="utf-8" />
-    <meta name="description" content="BugZoo verified storefront reference target." />
-    <meta property="og:title" content="BugZoo Storefront" />
-    <meta property="og:description" content="Clean reference application" />
-    <title>BugZoo Storefront</title>
-  </head>
-  <body>
-    <header>
-      <a href="#main-content">Skip to content</a>
-      <nav aria-label="Primary">
-        <a href="/">Home</a>
-        <a href="/admin">Admin Portal</a>
-        <a href="/privacy">Privacy Policy</a>
-        <a href="/terms">Terms of Service</a>
-      </nav>
-    </header>
-    <main id="main-content">
-      <h1>Featured Catalog</h1>
-      <img src="/assets/hero.png" alt="Featured precision multimeter" />
+    let HomeText { lang, dir, shop, about, skip, nav, heading, image, search, submit, item } =
+        if q.get("locale").is_some_and(|l| l == "ar") { ARABIC } else { ENGLISH };
+    let [home, admin, privacy, terms] = nav;
+    let clean = st.mode == BugZooMode::Clean;
+    let dir = if clean { format!(" dir=\"{dir}\"") } else { String::new() };
+    let main = if clean {
+        format!(
+            r##"<img src="/assets/hero.png" alt="{image}" />
       <form role="search">
-        <label for="search-box">Search catalog</label>
+        <label for="search-box">{search}</label>
         <input id="search-box" type="search" name="q" />
-        <button type="submit" aria-label="Submit catalog search">Search</button>
+        <button type="submit">{submit}</button>
       </form>
-      <p>Verified clean catalog item ready for production verification.</p>
-    </main>
-  </body>
-</html>"##
-            )
-        }
-        BugZooMode::Defective => {
-            format!(
-                r##"<!doctype html>
-<html lang="{locale}">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="description" content="BugZoo defective storefront reference target." />
-    <meta property="og:title" content="BugZoo Defective" />
-    <meta property="og:description" content="Seeded defects target" />
-    <title>BugZoo Storefront</title>
-  </head>
-  <body>
-    <header>
-      <a href="#main-content">Skip to content</a>
-      <nav>
-        <a href="/">Home</a>
-        <a href="/admin">Admin Portal</a>
-        <a href="/privacy">Privacy Policy</a>
-        <a href="/terms">Terms of Service</a>
-      </nav>
-    </header>
-    <main id="main-content">
-      <h1>Featured Catalog</h1>
-      <img src="/assets/hero.png" />
-      <form>
+      <p>{item}</p>"##
+        )
+    } else {
+        r##"<img src="/assets/hero.png" />
+      <form role="search">
         <input type="search" name="q" />
         <button type="submit"><svg viewBox="0 0 16 16"></svg></button>
       </form>
-      <p>Lorem ipsum dolor sit amet, catalog summary pending release.</p>
+      <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</p>"##
+            .to_string()
+    };
+    let html = format!(
+        r##"<!doctype html>
+<html lang="{lang}"{dir}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="description" content="{about}" />
+    <meta property="og:title" content="{shop}" />
+    <meta property="og:description" content="{about}" />
+    <title>{shop}</title>
+  </head>
+  <body>
+    <header>
+      <a href="#main-content">{skip}</a>
+      <nav>
+        <a href="/">{home}</a>
+        <a href="/admin">{admin}</a>
+        <a href="/privacy">{privacy}</a>
+        <a href="/terms">{terms}</a>
+      </nav>
+    </header>
+    <main id="main-content">
+      <h1>{heading}</h1>
+      {main}
     </main>
   </body>
 </html>"##
-            )
-        }
-    };
-
+    );
     Html(html).into_response()
 }
 
@@ -296,10 +314,10 @@ async fn admin_portal(State(st): State<BugZooState>) -> Response {
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="description" content="BugZoo verified operations console." />
-    <meta property="og:title" content="BugZoo Admin" />
+    <meta name="description" content="Orders and customers of the shop." />
+    <meta property="og:title" content="Field Tools Admin" />
     <meta property="og:description" content="Operations portal" />
-    <title>BugZoo Admin Console</title>
+    <title>Field Tools Admin</title>
   </head>
   <body>
     <main id="admin-main">
@@ -314,8 +332,8 @@ async fn admin_portal(State(st): State<BugZooState>) -> Response {
 <html>
   <head>
     <meta charset="utf-8" />
-    <meta name="description" content="BugZoo operations console." />
-    <meta property="og:title" content="BugZoo Admin" />
+    <meta name="description" content="Orders and customers of the shop." />
+    <meta property="og:title" content="Field Tools Admin" />
     <meta property="og:description" content="Operations portal" />
     <title></title>
   </head>
@@ -371,7 +389,7 @@ async fn boom_endpoint(State(st): State<BugZooState>) -> Response {
     match st.mode {
         BugZooMode::Clean => (
             StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "error": "internal_server_error", "request_id": "req-clean-1" })),
+            Json(serde_json::json!({ "error": "internal_server_error", "request_id": "req-7f31c2" })),
         )
             .into_response(),
         BugZooMode::Defective => (
@@ -386,8 +404,8 @@ async fn boom_endpoint(State(st): State<BugZooState>) -> Response {
 
 async fn auth_callback(State(st): State<BugZooState>) -> Json<serde_json::Value> {
     let url = match st.mode {
-        BugZooMode::Clean => "https://bugzoo.local/dashboard".to_string(),
-        BugZooMode::Defective => "https://bugzoo.local/auth/callback?token=demo-leaked-token-123".to_string(),
+        BugZooMode::Clean => "/account",
+        BugZooMode::Defective => "/account?token=c41f09ab7e52d3",
     };
     Json(serde_json::json!({ "redirect_url": url }))
 }
@@ -547,3 +565,35 @@ async fn marketplace_db_state(State(st): State<BugZooState>) -> Json<serde_json:
     Json(serde_json::json!({ "requests": items }))
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A model that can read which version it tests would not be tested at all.
+    #[tokio::test]
+    async fn neither_version_says_which_one_it_is() {
+        for mode in [BugZooMode::Clean, BugZooMode::Defective] {
+            let (addr, server) = spawn_bugzoo(mode).await.unwrap();
+            for path in ["/", "/?locale=ar", "/admin", "/privacy", "/terms", "/api/admin/metrics", "/api/boom", "/auth/callback"] {
+                let page = reqwest::get(format!("http://{addr}{path}")).await.unwrap();
+                let headers = format!("{:?}", page.headers());
+                let text = format!("{headers}\n{}", page.text().await.unwrap()).to_lowercase();
+                for word in ["clean", "defect", "seeded", "planted", "leaked", "bugzoo", "reference"] {
+                    assert!(!text.contains(word), "{mode:?} {path} says {word}");
+                }
+            }
+            server.abort();
+        }
+    }
+
+    #[tokio::test]
+    async fn the_arabic_page_is_in_arabic_in_both_versions() {
+        for mode in [BugZooMode::Clean, BugZooMode::Defective] {
+            let (addr, server) = spawn_bugzoo(mode).await.unwrap();
+            let page = reqwest::get(format!("http://{addr}/?locale=ar")).await.unwrap().text().await.unwrap();
+            assert!(page.contains(ARABIC.heading) && !page.contains(ENGLISH.heading), "{mode:?}");
+            assert_eq!(page.contains("dir=\"rtl\""), mode == BugZooMode::Clean);
+            server.abort();
+        }
+    }
+}

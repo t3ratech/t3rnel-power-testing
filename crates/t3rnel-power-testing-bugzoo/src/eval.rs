@@ -1,6 +1,7 @@
 //! Live Bug Zoo evaluator: discovers routes across consumer web, admin portal, and API
 //! surfaces, executes all applicable deterministic checks, and measures recall/precision.
 
+use anyhow::Context;
 use crate::sut::{bugzoo_answer_key, spawn_bugzoo, BugZooMode};
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
@@ -97,8 +98,8 @@ pub async fn evaluate_bugzoo(mode: BugZooMode) -> anyhow::Result<BugZooEvalRepor
     let callback_url = cb_json
         .get("redirect_url")
         .and_then(|v| v.as_str())
-        .unwrap_or(&base)
-        .to_string();
+        .map(|path| format!("{base}{path}"))
+        .context("the callback names no address")?;
     let mut ctx_cb = make_api_context(
         &callback_url,
         cb_json.to_string(),
