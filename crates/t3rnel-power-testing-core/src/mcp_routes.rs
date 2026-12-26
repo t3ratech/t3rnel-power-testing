@@ -1,6 +1,7 @@
 //! Shared MCP tool-to-REST route mapping used by both stdio t3pt-mcp and hosted /mcp.
 
-use crate::mcp_catalog::find_mcp_tool;
+use crate::mcp_args::validate_mcp_args;
+use crate::mcp_catalog::current_call;
 use serde_json::{json, Value};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -32,88 +33,15 @@ impl McpRouteError {
     }
 }
 
-/// Validate `args` against the tool's published inputSchema: required keys
-/// present and non-null, no undeclared keys, and declared JSON types honoured
-/// (a string "false" is not a boolean). Both the hosted `/mcp` facade and the
-/// stdio `t3pt-mcp` proxy funnel through `mcp_route_for_tool`, so enforcing
-/// here holds every caller to the same contract.
-fn validate_mcp_args(name: &str, args: &Value) -> Result<(), McpRouteError> {
-    let Some(def) = find_mcp_tool(name) else {
-        return Ok(());
-    };
-    let schema = &def.input_schema;
-    let Some(obj) = args.as_object() else {
-        return Err(McpRouteError::invalid_params(format!(
-            "arguments for '{name}' must be a JSON object"
-        )));
-    };
-    let props = schema
-        .get("properties")
-        .and_then(Value::as_object)
-        .cloned()
-        .unwrap_or_default();
-    for key in obj.keys() {
-        if !props.contains_key(key) {
-            return Err(McpRouteError::invalid_params(format!(
-                "unknown argument '{key}' for tool '{name}'"
-            )));
-        }
-    }
-    if let Some(required) = schema.get("required").and_then(Value::as_array) {
-        for key in required.iter().filter_map(Value::as_str) {
-            match obj.get(key) {
-                None | Some(Value::Null) => {
-                    return Err(McpRouteError::invalid_params(format!(
-                        "missing required argument '{key}' for tool '{name}'"
-                    )));
-                }
-                _ => {}
-            }
-        }
-    }
-    for (key, val) in obj {
-        let Some(prop) = props.get(key) else { continue };
-        let ty = prop.get("type").and_then(Value::as_str).unwrap_or("");
-        let ok = match ty {
-            "string" => val.is_string(),
-            "integer" => val.as_i64().is_some() || val.as_u64().is_some(),
-            "number" => val.is_number(),
-            "boolean" => val.is_boolean(),
-            "object" => val.is_object(),
-            "array" => val.is_array(),
-            _ => true,
-        };
-        if !ok {
-            return Err(McpRouteError::invalid_params(format!(
-                "argument '{key}' for tool '{name}' must be {ty}, got {}",
-                match val {
-                    Value::Null => "null".to_string(),
-                    Value::Bool(_) => "boolean".to_string(),
-                    Value::Number(_) => "number".to_string(),
-                    Value::String(_) => "string".to_string(),
-                    Value::Array(_) => "array".to_string(),
-                    Value::Object(_) => "object".to_string(),
-                }
-            )));
-        }
-        if let Some(variants) = prop.get("enum").and_then(Value::as_array) {
-            if !variants.iter().any(|v| v == val) {
-                return Err(McpRouteError::invalid_params(format!(
-                    "argument '{key}' for tool '{name}' must be one of {variants:?}"
-                )));
-            }
-        }
-    }
-    Ok(())
-}
-
 pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpRouteError> {
+    let (name, args) = current_call(name, args);
+    let (name, args) = (name.as_str(), &args);
     validate_mcp_args(name, args)?;
     let s = |k: &str| args.get(k).and_then(|v| v.as_str()).map(String::from);
     let i = |k: &str| args.get(k).and_then(|v| v.as_i64());
     let b = |k: &str| args.get(k).and_then(|v| v.as_bool());
 
-    if name == "t3pt_act" {
+    if name == "t3pt_journey_run" {
         if let Some(ac) = s("action_class") {
             if ac.trim().eq_ignore_ascii_case("hostile") {
                 return Err(McpRouteError::policy(
@@ -124,12 +52,12 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
     }
 
     let (method, path, body) = match name {
-        "t3pt_health" => ("GET", "/api/v1/health".into(), None),
-        "t3pt_version" => ("GET", "/api/v1/version".into(), None),
-        "t3pt_probes" => ("GET", "/api/v1/system/probes".into(), None),
-        "t3pt_doctor" => ("GET", "/api/v1/system/doctor".into(), None),
+        "t3pt_system_health" => ("GET", "/api/v1/health".into(), None),
+        "t3pt_system_version" => ("GET", "/api/v1/version".into(), None),
+        "t3pt_system_probes" => ("GET", "/api/v1/system/probes".into(), None),
+        "t3pt_system_check" => ("GET", "/api/v1/system/doctor".into(), None),
         "t3pt_vault_list" => ("GET", "/api/v1/vault".into(), None),
-        "t3pt_vault_upsert" => (
+        "t3pt_vault_set" => (
             "POST",
             "/api/v1/vault".into(),
             Some(json!({
@@ -143,19 +71,19 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
             format!("/api/v1/vault/{}", urlenc(&s("name").unwrap_or_default())),
             None,
         ),
-        "t3pt_settings_list" => ("GET", "/api/v1/settings".into(), None),
-        "t3pt_settings_set" => (
+        "t3pt_setting_list" => ("GET", "/api/v1/settings".into(), None),
+        "t3pt_setting_set" => (
             "PUT",
             format!("/api/v1/settings/{}", urlenc(&s("key").unwrap_or_default())),
             Some(json!({ "value": s("value").unwrap_or_default() })),
         ),
-        "t3pt_settings_delete" => (
+        "t3pt_setting_reset" => (
             "DELETE",
             format!("/api/v1/settings/{}", urlenc(&s("key").unwrap_or_default())),
             None,
         ),
 
-        "t3pt_projects" => ("GET", "/api/v1/projects".into(), None),
+        "t3pt_project_list" => ("GET", "/api/v1/projects".into(), None),
         "t3pt_project_get" => (
             "GET",
             format!("/api/v1/projects/{}", urlenc(&s("project_id").unwrap_or_default())),
@@ -175,7 +103,7 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
             format!("/api/v1/projects/{}", urlenc(&s("project_id").unwrap_or_default())),
             Some(json!({ "config": args.get("config").cloned() })),
         ),
-        "t3pt_project_pin_baseline" => (
+        "t3pt_project_baseline_set" => (
             "POST",
             format!(
                 "/api/v1/projects/{}/baseline",
@@ -197,7 +125,7 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
                 "hours": i("hours").unwrap_or(24),
             })),
         ),
-        "t3pt_ratings" => {
+        "t3pt_rating_get" => {
             let q = s("run_id")
                 .map(|r| format!("?run_id={}", urlenc(&r)))
                 .unwrap_or_default();
@@ -212,7 +140,7 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
             )
         }
 
-        "t3pt_surfaces" => (
+        "t3pt_surface_list" => (
             "GET",
             format!(
                 "/api/v1/projects/{}/surfaces",
@@ -253,7 +181,7 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
                 "proxy": b("proxy"),
             })),
         ),
-        "t3pt_latest_surface_summary" => {
+        "t3pt_surface_summary_get" => {
             let surface = s("surface")
                 .or_else(|| s("surface_id"))
                 .unwrap_or_default();
@@ -272,7 +200,7 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
                 None,
             )
         }
-        "t3pt_personas" => (
+        "t3pt_persona_list" => (
             "GET",
             format!(
                 "/api/v1/projects/{}/personas",
@@ -296,7 +224,7 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
                 "notes": s("notes"),
             })),
         ),
-        "t3pt_journeys" => (
+        "t3pt_journey_list" => (
             "GET",
             format!(
                 "/api/v1/projects/{}/journeys",
@@ -318,7 +246,7 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
                 "claim_ids": args.get("claim_ids").cloned().unwrap_or(json!([])),
             })),
         ),
-        "t3pt_act" => (
+        "t3pt_journey_run" => (
             "POST",
             format!(
                 "/api/v1/journeys/{}/run",
@@ -327,7 +255,7 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
             Some(json!({ "run_id": s("run_id") })),
         ),
 
-        "t3pt_schedules" => (
+        "t3pt_schedule_list" => (
             "GET",
             format!(
                 "/api/v1/projects/{}/schedules",
@@ -349,7 +277,7 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
                 "enabled": b("enabled").unwrap_or(true),
             })),
         ),
-        "t3pt_schedule_toggle" => (
+        "t3pt_schedule_set_enabled" => (
             "PATCH",
             format!("/api/v1/schedules/{}", urlenc(&s("id").unwrap_or_default())),
             Some(json!({ "enabled": b("enabled").unwrap_or(true) })),
@@ -360,13 +288,12 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
             None,
         ),
 
-        "t3pt_runs_recent" => ("GET", "/api/v1/runs".into(), None),
-        "t3pt_runs" => (
+        "t3pt_run_list" => (
             "GET",
-            format!(
-                "/api/v1/projects/{}/runs",
-                urlenc(&s("project_id").unwrap_or_default())
-            ),
+            match s("project_id") {
+                Some(p) => format!("/api/v1/projects/{}/runs", urlenc(&p)),
+                None => "/api/v1/runs".into(),
+            },
             None,
         ),
         "t3pt_run_get" => (
@@ -387,7 +314,7 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
                 "config": args.get("config").cloned(),
             })),
         ),
-        "t3pt_start_run" => (
+        "t3pt_run_launch" => (
             "POST",
             format!(
                 "/api/v1/projects/{}/runs",
@@ -405,23 +332,17 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
             format!("/api/v1/runs/{}/start", urlenc(&s("run_id").unwrap_or_default())),
             Some(json!({})),
         ),
-        "t3pt_run_pause" => (
+        "t3pt_run_control" => (
             "POST",
-            format!("/api/v1/runs/{}/pause", urlenc(&s("run_id").unwrap_or_default())),
+            format!(
+                "/api/v1/runs/{}/{}",
+                urlenc(&s("run_id").unwrap_or_default()),
+                urlenc(&s("action").unwrap_or_default())
+            ),
             Some(json!({})),
         ),
-        "t3pt_run_resume" => (
-            "POST",
-            format!("/api/v1/runs/{}/resume", urlenc(&s("run_id").unwrap_or_default())),
-            Some(json!({})),
-        ),
-        "t3pt_run_stop" => (
-            "POST",
-            format!("/api/v1/runs/{}/stop", urlenc(&s("run_id").unwrap_or_default())),
-            Some(json!({})),
-        ),
-        "t3pt_run_kill_all" => ("POST", "/api/v1/kill".into(), Some(json!({}))),
-        "t3pt_run_state" => (
+        "t3pt_run_stop_all" => ("POST", "/api/v1/kill".into(), Some(json!({}))),
+        "t3pt_run_state_set" => (
             "POST",
             format!("/api/v1/runs/{}/state", urlenc(&s("run_id").unwrap_or_default())),
             Some(json!({ "state": s("state").unwrap_or_default(), "cycle": i("cycle") })),
@@ -436,12 +357,12 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
                 "issued_by": s("issued_by").unwrap_or_else(|| "mcp-operator".into()),
             })),
         ),
-        "t3pt_next_task" => (
+        "t3pt_run_task_list" => (
             "GET",
             format!("/api/v1/runs/{}/tasks", urlenc(&s("run_id").unwrap_or_default())),
             None,
         ),
-        "t3pt_observe" => {
+        "t3pt_run_observation_list" => {
             let mut qs = Vec::new();
             if let Some(sid) = s("surface_id") {
                 qs.push(format!("surface_id={}", urlenc(&sid)));
@@ -456,12 +377,7 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
                 None,
             )
         }
-        "t3pt_run_findings" => (
-            "GET",
-            format!("/api/v1/runs/{}/findings", urlenc(&s("run_id").unwrap_or_default())),
-            None,
-        ),
-        "t3pt_run_events" => (
+        "t3pt_run_event_list" => (
             "GET",
             format!(
                 "/api/v1/runs/{}/events?since_seq={}&limit={}",
@@ -471,12 +387,12 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
             ),
             None,
         ),
-        "t3pt_gate" => (
+        "t3pt_gate_get" => (
             "GET",
             format!("/api/v1/runs/{}/gate", urlenc(&s("run_id").unwrap_or_default())),
             None,
         ),
-        "t3pt_report" | "t3pt_run_report" => {
+        "t3pt_report_get" => {
             let fmt = s("format").unwrap_or_else(|| "json".into()).to_ascii_lowercase();
             if !matches!(fmt.as_str(), "json" | "md" | "markdown" | "html" | "sarif" | "junit" | "xml") {
                 return Err(McpRouteError::invalid_params(
@@ -499,17 +415,17 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
             None,
         ),
 
-        "t3pt_documents" => (
+        "t3pt_document_list" => (
             "GET",
             format!("/api/v1/projects/{}/documents", urlenc(&s("project_id").unwrap_or_default())),
             None,
         ),
-        "t3pt_document_spans" => (
+        "t3pt_document_span_list" => (
             "GET",
             format!("/api/v1/documents/{}/spans", urlenc(&s("document_id").unwrap_or_default())),
             None,
         ),
-        "t3pt_ingest_doc" => (
+        "t3pt_document_add" => (
             "POST",
             format!("/api/v1/projects/{}/documents", urlenc(&s("project_id").unwrap_or_default())),
             Some(json!({
@@ -520,7 +436,7 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
                 "extract_claims": b("extract_claims").unwrap_or(true),
             })),
         ),
-        "t3pt_findings" => {
+        "t3pt_finding_list" => {
             let mut qs = Vec::new();
             for k in ["status", "surface_id", "run_id", "severity"] {
                 if let Some(v) = s(k) {
@@ -528,18 +444,26 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
                 }
             }
             let suffix = if qs.is_empty() { String::new() } else { format!("?{}", qs.join("&")) };
-            (
-                "GET",
-                format!("/api/v1/projects/{}/findings{}", urlenc(&s("project_id").unwrap_or_default()), suffix),
-                None,
-            )
+            let path = match (s("project_id"), s("run_id")) {
+                (Some(p), _) => format!("/api/v1/projects/{}/findings{}", urlenc(&p), suffix),
+                (None, Some(r)) if qs.len() == 1 => format!("/api/v1/runs/{}/findings", urlenc(&r)),
+                (None, Some(_)) => {
+                    return Err(McpRouteError::invalid_params(
+                        "status, severity and surface_id need project_id as well",
+                    ))
+                }
+                (None, None) => {
+                    return Err(McpRouteError::invalid_params("give project_id or run_id"))
+                }
+            };
+            ("GET", path, None)
         }
-        "t3pt_finding" => (
+        "t3pt_finding_get" => (
             "GET",
             format!("/api/v1/findings/{}", urlenc(&s("id").unwrap_or_default())),
             None,
         ),
-        "t3pt_submit_finding" | "t3pt_finding_set" => (
+        "t3pt_finding_update" => (
             "PATCH",
             format!("/api/v1/findings/{}", urlenc(&s("id").unwrap_or_default())),
             Some(json!({ "status": s("status"), "severity": s("severity"), "note": s("note") })),
@@ -567,7 +491,7 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
                 "waived_by": s("waived_by").unwrap_or_else(|| "mcp-operator".into()),
             })),
         ),
-        "t3pt_claims" => {
+        "t3pt_claim_list" => {
             let mut qs = Vec::new();
             for k in ["verdict", "surface_id"] {
                 if let Some(v) = s(k) {
@@ -586,7 +510,7 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
             format!("/api/v1/claims/{}", urlenc(&s("id").unwrap_or_default())),
             None,
         ),
-        "t3pt_submit_verdict" | "t3pt_claim_verdict" => (
+        "t3pt_claim_verdict_set" => (
             "PATCH",
             format!("/api/v1/claims/{}", urlenc(&s("id").unwrap_or_default())),
             Some(json!({
@@ -596,7 +520,7 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
             })),
         ),
 
-        "t3pt_inbox" => {
+        "t3pt_inbox_list" => {
             let mut qs = Vec::new();
             for k in ["project_id", "status"] {
                 if let Some(v) = s(k) {
@@ -622,13 +546,13 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
             format!("/api/v1/inbox/{}/answer", urlenc(&s("id").unwrap_or_default())),
             Some(json!({ "answer": s("answer").unwrap_or_default() })),
         ),
-        "t3pt_agents" => ("GET", "/api/v1/agents".into(), None),
+        "t3pt_agent_list" => ("GET", "/api/v1/agents".into(), None),
         "t3pt_knowledge_list" => (
             "GET",
             format!("/api/v1/knowledge?project_id={}", urlenc(&s("project_id").unwrap_or_default())),
             None,
         ),
-        "t3pt_search" => (
+        "t3pt_knowledge_search" => (
             "GET",
             format!(
                 "/api/v1/knowledge/search?project_id={}&q={}&limit={}",
@@ -638,7 +562,7 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
             ),
             None,
         ),
-        "t3pt_knowledge_promote" => (
+        "t3pt_knowledge_add" => (
             "POST",
             "/api/v1/knowledge/promote".into(),
             Some(json!({
@@ -650,11 +574,11 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
                 "write_to_pack": b("write_to_pack").unwrap_or(false),
             })),
         ),
-        "t3pt_prompts" => {
+        "t3pt_prompt_list" => {
             let q = s("subject").map(|x| format!("?subject={}", urlenc(&x))).unwrap_or_default();
             ("GET", format!("/api/v1/prompts{}", q), None)
         }
-        "t3pt_prompts_active" => ("GET", "/api/v1/prompts/active".into(), None),
+        "t3pt_prompt_active_get" => ("GET", "/api/v1/prompts/active".into(), None),
         "t3pt_prompt_propose" => (
             "POST",
             "/api/v1/prompts/proposals".into(),
@@ -671,12 +595,12 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
             Some(json!({ "decided_by": s("decided_by") })),
         ),
 
-        "t3pt_tests" => (
+        "t3pt_test_list" => (
             "GET",
             format!("/api/v1/tests?project_id={}", urlenc(&s("project_id").unwrap_or_default())),
             None,
         ),
-        "t3pt_emit_test" => (
+        "t3pt_test_register" => (
             "POST",
             "/api/v1/tests".into(),
             Some(json!({
@@ -694,12 +618,12 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
             format!("/api/v1/tests/{}/sabotage", urlenc(&s("id").unwrap_or_default())),
             Some(json!({ "project_id": s("project_id").unwrap_or_default(), "source": s("source") })),
         ),
-        "t3pt_eval_bugzoo" => (
+        "t3pt_bugzoo_run" => (
             "POST",
             "/api/v1/eval/bugzoo".into(),
             Some(json!({ "mode": s("mode").unwrap_or_else(|| "defective".into()) })),
         ),
-        "t3pt_interposer_rules" => ("GET", "/api/v1/interposer/rules".into(), None),
+        "t3pt_interposer_rule_list" => ("GET", "/api/v1/interposer/rules".into(), None),
         "t3pt_interposer_rule_create" => (
             "POST",
             "/api/v1/interposer/rules".into(),
@@ -715,12 +639,12 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
             format!("/api/v1/interposer/rules/{}", i("id").unwrap_or_default()),
             None,
         ),
-        "t3pt_interposer_requests" => (
+        "t3pt_interposer_request_list" => (
             "GET",
             format!("/api/v1/interposer/requests?limit={}", i("limit").unwrap_or(100)),
             None,
         ),
-        "t3pt_chat_threads" => {
+        "t3pt_chat_thread_list" => {
             let q = s("project_id").map(|p| format!("?project_id={}", urlenc(&p))).unwrap_or_default();
             ("GET", format!("/api/v1/chat/threads{}", q), None)
         }
@@ -733,12 +657,12 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
                 "title": s("title").unwrap_or_else(|| "Operator session".into()),
             })),
         ),
-        "t3pt_chat_messages" => (
+        "t3pt_chat_message_list" => (
             "GET",
             format!("/api/v1/chat/threads/{}/messages", urlenc(&s("thread_id").unwrap_or_default())),
             None,
         ),
-        "t3pt_chat_send" => (
+        "t3pt_chat_message_send" => (
             "POST",
             format!("/api/v1/chat/threads/{}/messages", urlenc(&s("thread_id").unwrap_or_default())),
             Some(json!({
@@ -780,7 +704,7 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
                 "filter": args.get("filter").cloned().unwrap_or(Value::Null),
             })),
         ),
-        "t3pt_code" => (
+        "t3pt_script_run" => (
             "POST",
             "/api/v1/codemode/exec".into(),
             Some(json!({
@@ -794,13 +718,14 @@ pub fn mcp_route_for_tool(name: &str, args: &Value) -> Result<McpToolRoute, McpR
     Ok(McpToolRoute { method, path, body })
 }
 
+/// Percent-encodes every UTF-8 byte that is not an unreserved URL character.
 pub fn urlenc(s: &str) -> String {
-    s.chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || "-._~".contains(c) {
-                c.to_string()
+    s.bytes()
+        .map(|b| {
+            if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
+                char::from(b).to_string()
             } else {
-                format!("%{:02X}", c as u32)
+                format!("%{b:02X}")
             }
         })
         .collect()
@@ -811,51 +736,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn schema_validation_rejects_missing_required_unknown_and_mistyped_args() {
-        // Missing required: used to fall through to "/api/v1/projects/" (list).
-        let err = mcp_route_for_tool("t3pt_project_get", &json!({})).unwrap_err();
-        assert_eq!(err.code, -32602);
-        assert!(err.message.contains("project_id"), "{}", err.message);
-
-        // Unknown argument refused by name.
-        let err = mcp_route_for_tool(
-            "t3pt_findings",
-            &json!({"project_id": "p1", "bogus_arg": 1}),
-        )
-        .unwrap_err();
-        assert!(err.message.contains("bogus_arg"), "{}", err.message);
-
-        // Boolean given as a string is refused, not coerced to true.
-        let err = mcp_route_for_tool(
-            "t3pt_run_create",
-            &json!({"project_id": "p1", "name": "r", "auto_start": "false"}),
-        )
-        .unwrap_err();
-        assert!(err.message.contains("auto_start"), "{}", err.message);
-
-        // Integer given as a string is refused.
-        let err = mcp_route_for_tool(
-            "t3pt_run_create",
-            &json!({"project_id": "p1", "name": "r", "max_cycles": "12"}),
-        )
-        .unwrap_err();
-        assert!(err.message.contains("max_cycles"), "{}", err.message);
-
-        // Null for a required argument is refused.
-        let err = mcp_route_for_tool(
-            "t3pt_run_start",
-            &json!({"run_id": null}),
-        )
-        .unwrap_err();
-        assert!(err.message.contains("run_id"), "{}", err.message);
-
-        // Well-formed calls still route.
-        let ok = mcp_route_for_tool(
-            "t3pt_run_create",
-            &json!({"project_id": "p1", "name": "r", "auto_start": false, "max_cycles": 3}),
-        )
-        .unwrap();
-        assert_eq!(ok.method, "POST");
+    fn text_in_an_address_is_encoded_as_utf8() {
+        assert_eq!(urlenc("café a/b"), "caf%C3%A9%20a%2Fb");
+        assert_eq!(urlenc("😀"), "%F0%9F%98%80");
+        assert_eq!(urlenc("run-1_a.b~c"), "run-1_a.b~c");
     }
 
     #[test]

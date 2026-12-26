@@ -6,6 +6,7 @@ pub mod crypto;
 pub mod enums;
 pub mod events;
 pub mod ids;
+mod mcp_args;
 pub mod mcp_catalog;
 pub mod mcp_routes;
 pub mod model;

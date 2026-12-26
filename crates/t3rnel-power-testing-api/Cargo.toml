@@ -45,4 +45,5 @@ urlencoding.workspace = true
 utoipa.workspace = true
 
 [dev-dependencies]
+jsonschema.workspace = true
 sqlx.workspace = true
