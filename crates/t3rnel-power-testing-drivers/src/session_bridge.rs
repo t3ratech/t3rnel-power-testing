@@ -7,9 +7,8 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use tracing::debug;
 
-/// npx fallback when `mcp-session-bridge` is not on PATH. A major range, not an exact
-/// pin: the old `@0.1.0` pin was never published, so the fallback always failed.
-pub const SESSION_BRIDGE_PKG: &str = "@t3ratech/mcp-session-bridge@1";
+/// Started through npx when `mcp-session-bridge` is not on PATH and this version is installed.
+pub const SESSION_BRIDGE_PKG: &str = "@t3ratech/mcp-session-bridge@1.5.1";
 
 /// Session-bus address given to bridge-launched browsers: one that never connects.
 pub const NO_SESSION_BUS: &str = "unix:path=/nonexistent/t3pt-no-session-bus";
@@ -1266,15 +1265,6 @@ pub async fn probe_bridge(spec: &BridgeSpec) -> Result<Vec<String>, String> {
     let names: Vec<String> = tools.into_iter().map(|t| t.name).collect();
     client.shutdown().await;
     Ok(names)
-}
-
-pub fn bridge_hint() -> String {
-    for bin in ["npx", "node", "bun"] {
-        if which::which(bin).is_ok() {
-            return format!("found {}", bin);
-        }
-    }
-    "no node/npx/bun on PATH — install Node.js 20+".into()
 }
 
 #[cfg(test)]

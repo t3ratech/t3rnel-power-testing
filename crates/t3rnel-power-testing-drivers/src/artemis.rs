@@ -6,8 +6,6 @@ use crate::traits::*;
 use async_trait::async_trait;
 use serde_json::{json, Value};
 
-pub const ARTEMIS_MCP_PKG: &str = "@t3ratech/artemis-mcp@0.1.0";
-
 pub struct ArtemisDriver {
     adb: AdbDriver,
     mcp: Option<McpClient>,
@@ -17,20 +15,11 @@ pub struct ArtemisDriver {
 
 impl ArtemisDriver {
     pub fn new() -> Self {
-        let command = if let Ok(bin) = which::which("artemis-mcp") {
-            vec![bin.to_string_lossy().into_owned()]
-        } else {
-            vec![
-                "npx".into(),
-                "--no-install".into(),
-                ARTEMIS_MCP_PKG.into(),
-            ]
-        };
         Self {
             adb: AdbDriver::new(),
             mcp: None,
             tools: vec![],
-            command,
+            command: vec!["artemis-mcp".into()],
         }
     }
 
