@@ -2,5 +2,5 @@ apiVersion: v2
 name: t3pt
 description: T3rnel Power Testing autonomous multi-agent quality platform
 type: application
-version: 0.1.5
-appVersion: "0.1.5"
+version: 0.1.6
+appVersion: "0.1.6"

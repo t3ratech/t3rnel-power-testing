@@ -20,7 +20,7 @@ fn setup() -> Vec<McpToolDef> {
         read(
             "t3pt_system_check",
             "Check the installation",
-            "Check that this T3rnel Power Testing installation can test: database, encrypted vault, model access, git, Docker, and the browser and device drivers. Use it first, and again when a run fails to start. Changes nothing. `ok` is false when a check fails; `checks` says which one and why.",
+            "Check that this T3rnel Power Testing installation can test: database, encrypted vault, model access, git, Docker, and the browser and device drivers. Use it first, and again when a run fails to start. It only looks: nothing is installed or repaired. `ok` is false when a check fails; `checks` says which one and what is missing. For the progress of a run use t3pt_run_get.",
             vec![],
             vec![
                 req("ok", "boolean", "True when every check passed"),
@@ -60,10 +60,10 @@ fn setup() -> Vec<McpToolDef> {
         create(
             "t3pt_surface_create",
             "Add a surface",
-            "Add a website, API or mobile app to a project so that runs test it, and return it with its new ID. Only add systems you own or may test. Give `base` for web and API surfaces and `package` for mobile apps. The next cycle of a run picks the surface up; nothing is opened by this call.",
+            "Add a website, API or mobile app to a project, so that runs test it. Only add systems you own or may test. `kind` decides what else is needed: `base` for web and API surfaces, `package` for mobile apps. Set `env` to production for a live system; it is treated as local otherwise. Nothing is opened now: the next cycle of a run picks the surface up. A second call with the same name adds a second surface, so look in t3pt_surface_list first.",
             vec![
                 project_id(),
-                req("name", "string", "Short name, unique in the project, for example \"web-shop\""),
+                req("name", "string", "Short name to recognise it by, for example \"web-shop\""),
                 opt("kind", "string", "What it is: web.consumer, web.provider, web.admin, web.public, android.consumer, android.provider, ios.consumer, ios.provider, api.rest, api.graphql, mcp, channel.whatsapp, channel.telegram, channel.email or agent.files. Any other word is kept as a custom web kind")
                     .default(json!("web.consumer")),
                 opt("base", "string", "Address to open, with http:// or https://, for web and API surfaces"),
@@ -79,7 +79,7 @@ fn setup() -> Vec<McpToolDef> {
         create(
             "t3pt_document_add",
             "Add a specification",
-            "Store a Markdown document that says how the product should behave. The next cycle of a run reads it and writes testable claims, which then appear in t3pt_claim_list; this call returns before that, with `extraction` set to pending. Use t3pt_finding_report for a bug, not a document.",
+            "Store a Markdown document that says how the product should behave. The next cycle of a run reads it and writes testable claims, which then appear in t3pt_claim_list; this call returns before that, with `extraction` set to pending. Set `extract_claims` to false for background reading that should not be tested. The same text sent again updates the stored document instead of adding one. Use t3pt_finding_report for a bug, not a document.",
             vec![
                 project_id(),
                 req("title", "string", "Title of the document"),
@@ -110,7 +110,7 @@ fn runs() -> Vec<McpToolDef> {
         create(
             "t3pt_run_launch",
             "Start a test run",
-            "Create a run and start it at once. AI agents then explore the project's surfaces, test its claims and report findings in the background, for minutes to hours, and use the configured model account. Returns immediately: follow it with t3pt_run_get, guide it with t3pt_run_steer, and end it with t3pt_run_control. Needs a project with at least one surface.",
+            "Create a run and start it at once. AI agents then explore the project's surfaces, test its claims and report findings in the background, for minutes to hours, and use the configured model account. Returns immediately: follow it with t3pt_run_get, guide it with t3pt_run_steer, and end it with t3pt_run_control. It stops by itself after `max_cycles`, so a small number gives a quick first look. Needs a project with at least one surface. Every call starts another run, also with a name used before.",
             vec![
                 project_id(),
                 req("name", "string", "Name to recognise the run by, for example \"checkout before release 2.4\""),
@@ -197,7 +197,7 @@ fn results() -> Vec<McpToolDef> {
         read(
             "t3pt_finding_get",
             "Get a finding",
-            "Get one finding in full: what was seen, the steps to see it again, the stored evidence, the claims it breaks and its history. Use it before fixing a bug or changing its status; use t3pt_finding_list to find the ID.",
+            "Get one finding in full: what was seen, the steps to see it again, the stored evidence, the claims it breaks and its history. Use it before fixing a bug or changing its status. `id` is the full ID from t3pt_finding_list, not the title; an ID that does not exist is answered with an error, never with an empty finding.",
             vec![finding_id()],
             finding(),
         ),
@@ -244,7 +244,7 @@ fn results() -> Vec<McpToolDef> {
         read(
             "t3pt_claim_list",
             "List claims",
-            "List the claims of a project, which are single testable statements taken from its documents, each with its verdict. `rollup` counts them by verdict. Use it to see what is proven, broken or not tested yet; a broken claim usually has a finding in t3pt_finding_list.",
+            "List the claims of a project, which are single testable statements taken from its documents, each with its verdict. Use it to see what is proven, broken or not tested yet; a broken claim usually has a finding in t3pt_finding_list. `verdict` and `surface_id` narrow the list together; `rollup` still counts the whole project by verdict.",
             vec![
                 project_id(),
                 opt("verdict", "string", "Only claims with this verdict").one_of(VERDICT),
@@ -262,7 +262,7 @@ fn results() -> Vec<McpToolDef> {
         read(
             "t3pt_gate_get",
             "Get the release decision",
-            "Say whether the product passes its release gate, according to one run. `latest_gate` holds the last decision with its reasons, or null when no cycle has finished yet; `metrics` are the numbers right now. Use it to decide on a release; use t3pt_report_get to explain the decision to others.",
+            "Say whether the product may be released, according to one run. `latest_gate` is the decision made at the end of the last finished cycle, with its reasons, or null before the first one ends. `metrics` are counted at the moment you ask, so in an active run they can be newer than the decision. `run_id` picks the run: take the newest from t3pt_run_list; an unknown one is an error. To explain the decision to others use t3pt_report_get.",
             vec![run_id()],
             vec![
                 req("run_id", "string", "Run that was judged"),
