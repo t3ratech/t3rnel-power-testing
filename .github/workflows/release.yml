@@ -114,6 +114,8 @@ jobs:
           TARGET: ${{ matrix.target }}
           MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
           MINISIGN_PASSWORD: ${{ secrets.MINISIGN_PASSWORD }}
+          MINISIGN_VERSION: "2.0.1"
+          MINISIGN_SHA256: a6e6f0eb5affcd13b730fcd04acc0537c9260ef03eee0b510af2c35255c4273d
         run: |
           set -euo pipefail
           V="${RAW_VERSION#v}"
@@ -123,7 +125,10 @@ jobs:
             echo "MINISIGN_SECRET_KEY is not set: nothing is released unsigned" >&2
             exit 1
           fi
-          sudo apt-get update -qq && sudo apt-get install -y -qq minisign
+          curl -fsSL --retry 3 -o minisign.tgz "https://github.com/jedisct1/minisign/releases/download/${MINISIGN_VERSION}/minisign-${MINISIGN_VERSION}-linux.tar.gz"
+          echo "${MINISIGN_SHA256}  minisign.tgz" | sha256sum -c -
+          tar -xzf minisign.tgz -C "$RUNNER_TEMP" && rm minisign.tgz
+          PATH="$RUNNER_TEMP/minisign-linux/$(uname -m):$PATH"
           key="$(mktemp)"; trap 'rm -f "$key"' EXIT
           printf '%s\n' "$MINISIGN_SECRET_KEY" > "$key"
           printf '%s\n' "${MINISIGN_PASSWORD:-}" | minisign -Sm "${STAGE}.tar.gz" -s "$key"
