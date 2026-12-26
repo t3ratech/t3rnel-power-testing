@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex};
 use t3rnel_power_testing_bus::Bus;
 use t3rnel_power_testing_core::*;
 use t3rnel_power_testing_gateway::{
-    ActionRequest, CompiledPolicy, DriverAction, Gateway, GatewayDriverHandle, GatewayHttpClient, GatewayPolicy,
+    ActionRequest, ApprovalBroker, CompiledPolicy, DriverAction, Gateway, GatewayDriverHandle, GatewayHttpClient, GatewayPolicy,
     LockedSecretBroker, SecretBroker, Snapshot, StoreVaultBroker,
 };
 use t3rnel_power_testing_host::ports::OperatorInbox;
