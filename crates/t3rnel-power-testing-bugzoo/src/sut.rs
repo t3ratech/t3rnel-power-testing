@@ -576,7 +576,8 @@ mod tests {
             let (addr, server) = spawn_bugzoo(mode).await.unwrap();
             for path in ["/", "/?locale=ar", "/admin", "/privacy", "/terms", "/api/admin/metrics", "/api/boom", "/auth/callback"] {
                 let page = reqwest::get(format!("http://{addr}{path}")).await.unwrap();
-                let text = format!("{:?}\n{}", page.headers(), page.text().await.unwrap()).to_lowercase();
+                let headers = format!("{:?}", page.headers());
+                let text = format!("{headers}\n{}", page.text().await.unwrap()).to_lowercase();
                 for word in ["clean", "defect", "seeded", "planted", "leaked", "bugzoo", "reference"] {
                     assert!(!text.contains(word), "{mode:?} {path} says {word}");
                 }
