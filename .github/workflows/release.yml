@@ -218,6 +218,7 @@ jobs:
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           RAW_VERSION: ${{ github.event.inputs.version || github.ref_name }}
         run: |
           set -euo pipefail
