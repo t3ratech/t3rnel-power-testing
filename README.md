@@ -38,12 +38,15 @@ They read from your own engine and send nothing anywhere else.
 {
   "mcpServers": {
     "t3pt": {
-      "command": "t3pt-mcp",
+      "command": "npx",
+      "args": ["-y", "@t3ratech/t3pt-mcp"],
       "env": { "T3PT_API": "http://127.0.0.1:8080" }
     }
   }
 }
 ```
+
+The installer above also puts `t3pt-mcp` in `~/.local/bin`; use that as `command`, without `args`, if you have no Node.js.
 
 If the server needs a token, add `T3PT_TOKEN` to `env`.
 
