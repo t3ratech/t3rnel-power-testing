@@ -20,6 +20,23 @@ curl -fsSL https://raw.githubusercontent.com/t3ratech/t3rnel-power-testing/main/
 
 The installer checks the SHA-512 of the download, and its [minisign](https://jedisct1.github.io/minisign/) signature when `minisign` is installed. It then prints what to set before the first start. Archives for macOS (Apple silicon) and `.deb` and `.rpm` packages are on the [releases page](https://github.com/t3ratech/t3rnel-power-testing/releases).
 
+## Use it from an AI assistant
+
+`t3pt-mcp` is an MCP server (stdio). It lets Claude Code, Codex, Cursor, Gemini CLI, VS Code and other MCP clients start test runs and read the findings. It talks to the t3pt server on your own computer, so install and start that first, then add:
+
+```json
+{
+  "mcpServers": {
+    "t3pt": {
+      "command": "t3pt-mcp",
+      "env": { "T3PT_API": "http://127.0.0.1:8080" }
+    }
+  }
+}
+```
+
+If the server needs a token, add `T3PT_TOKEN` to `env`.
+
 ## Build from source
 
 Prerequisites: Rust (stable), PostgreSQL 16+, and Node 20+ (for the console UI and MCP browser bridges).
