@@ -9,6 +9,7 @@ t3rnel-power-testing-core = { path = "../t3rnel-power-testing-core" }
 t3rnel-power-testing-store = { path = "../t3rnel-power-testing-store" }
 t3rnel-power-testing-checks = { path = "../t3rnel-power-testing-checks" }
 axum.workspace = true
+clap.workspace = true
 tokio.workspace = true
 reqwest.workspace = true
 serde.workspace = true

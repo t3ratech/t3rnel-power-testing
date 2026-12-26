@@ -157,6 +157,8 @@ pub fn build_router(mode: BugZooMode) -> Router {
     Router::new()
         .route("/", get(home_page))
         .route("/admin", get(admin_portal))
+        .route("/privacy", get(|| async { policy_page("Privacy Policy") }))
+        .route("/terms", get(|| async { policy_page("Terms of Service") }))
         .route("/flutter/consumer", get(flutter_consumer_page))
         .route("/flutter/provider", get(flutter_provider_page))
         .route("/flutter/admin", get(flutter_admin_page))
@@ -176,6 +178,10 @@ pub fn build_router(mode: BugZooMode) -> Router {
         .route("/auth/callback", get(auth_callback))
         .route("/api/mail", get(list_mail).post(post_mail))
         .route("/mcp", post(mcp_rpc))
+        .layer(axum::middleware::map_response(move |mut resp: Response| async move {
+            attach_security_headers(&mut resp, mode);
+            resp
+        }))
         .with_state(state)
 }
 
@@ -187,6 +193,18 @@ pub async fn spawn_bugzoo(mode: BugZooMode) -> anyhow::Result<(SocketAddr, JoinH
         let _ = axum::serve(listener, router).await;
     });
     Ok((addr, handle))
+}
+
+/// The pages the shop links to, without faults in either version.
+fn policy_page(title: &str) -> Response {
+    let html = format!(
+        r#"<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>{title} - BugZoo Storefront</title></head>
+  <body><main><h1>{title}</h1><p>BugZoo is a test shop. It keeps no personal data.</p><a href="/">Home</a></main></body>
+</html>"#
+    );
+    Html(html).into_response()
 }
 
 async fn home_page(
@@ -269,9 +287,7 @@ async fn home_page(
         }
     };
 
-    let mut resp = Html(html).into_response();
-    attach_security_headers(&mut resp, st.mode);
-    resp
+    Html(html).into_response()
 }
 
 async fn admin_portal(State(st): State<BugZooState>) -> Response {
@@ -314,9 +330,7 @@ async fn admin_portal(State(st): State<BugZooState>) -> Response {
 </html>"##,
     };
 
-    let mut resp = Html(html).into_response();
-    attach_security_headers(&mut resp, st.mode);
-    resp
+    Html(html).into_response()
 }
 
 fn attach_security_headers(resp: &mut Response, mode: BugZooMode) {
@@ -405,7 +419,7 @@ async fn mcp_rpc(Json(req): Json<serde_json::Value>) -> Json<serde_json::Value> 
     Json(serde_json::json!({ "jsonrpc": "2.0", "id": id, "result": result }))
 }
 
-async fn flutter_consumer_page(State(st): State<BugZooState>) -> Response {
+async fn flutter_consumer_page() -> Response {
     let html = r##"<!doctype html>
 <html lang="en">
   <head><meta charset="utf-8" /><title>Service Market — Consumer</title></head>
@@ -420,12 +434,10 @@ async fn flutter_consumer_page(State(st): State<BugZooState>) -> Response {
     </flt-glass-pane>
   </body>
 </html>"##;
-    let mut resp = Html(html).into_response();
-    attach_security_headers(&mut resp, st.mode);
-    resp
+    Html(html).into_response()
 }
 
-async fn flutter_provider_page(State(st): State<BugZooState>) -> Response {
+async fn flutter_provider_page() -> Response {
     let html = r##"<!doctype html>
 <html lang="en">
   <head><meta charset="utf-8" /><title>Service Market — Provider</title></head>
@@ -439,12 +451,10 @@ async fn flutter_provider_page(State(st): State<BugZooState>) -> Response {
     </flt-glass-pane>
   </body>
 </html>"##;
-    let mut resp = Html(html).into_response();
-    attach_security_headers(&mut resp, st.mode);
-    resp
+    Html(html).into_response()
 }
 
-async fn flutter_admin_page(State(st): State<BugZooState>) -> Response {
+async fn flutter_admin_page() -> Response {
     let html = r##"<!doctype html>
 <html lang="en">
   <head><meta charset="utf-8" /><title>Service Market — Admin Ops</title></head>
@@ -457,9 +467,7 @@ async fn flutter_admin_page(State(st): State<BugZooState>) -> Response {
     </flt-glass-pane>
   </body>
 </html>"##;
-    let mut resp = Html(html).into_response();
-    attach_security_headers(&mut resp, st.mode);
-    resp
+    Html(html).into_response()
 }
 
 #[derive(Deserialize)]
