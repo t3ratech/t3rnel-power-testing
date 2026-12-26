@@ -18,7 +18,25 @@ Linux (x86-64 or ARM), with PostgreSQL 16 or newer:
 curl -fsSL https://raw.githubusercontent.com/t3ratech/t3rnel-power-testing/main/scripts/install.sh | bash
 ```
 
-The installer checks the SHA-512 of the download, and its [minisign](https://jedisct1.github.io/minisign/) signature when `minisign` is installed. It then prints what to set before the first start. `.deb` and `.rpm` packages are on the [releases page](https://github.com/t3ratech/t3rnel-power-testing/releases). On other systems, build from source.
+The installer checks the SHA-512 of the download, and its [minisign](https://jedisct1.github.io/minisign/) signature when `minisign` is installed. It then prints what to set before the first start. `.deb` and `.rpm` packages are on the [releases page](https://github.com/t3ratech/t3rnel-power-testing/releases). On other systems, use the container image or build from source.
+
+| With | How |
+|---|---|
+| Homebrew on Linux | `brew install t3ratech/tap/t3pt` |
+| Docker, with its database | Set `T3PT_PG_PASSWORD`, `T3PT_API_TOKEN` and `T3PT_VAULT_MASTER_KEY`, then `docker compose -f packaging/docker-compose.yml up -d` |
+| Kubernetes | `helm install t3pt oci://ghcr.io/t3ratech/charts/t3pt`, with a secret named `t3pt-secrets` that holds `DATABASE_URL`, `T3PT_API_TOKEN` and `T3PT_VAULT_MASTER_KEY` |
+
+The container image, `ghcr.io/t3ratech/t3pt`, has a browser in it for testing websites. Everything else needs one on the same computer.
+
+## See findings in your editor
+
+| Editor | How |
+|---|---|
+| VS Code, Cursor, Windsurf | Download the `.vsix` file from the [releases page](https://github.com/t3ratech/t3rnel-power-testing/releases) and choose **Install from VSIX** |
+| JetBrains IDEs | Download `t3rnel-power-testing-jetbrains` there and choose **Install Plugin from Disk** |
+| Zed | [`packaging/editors/zed`](packaging/editors/zed) gives its agent the engine's tools; choose **Install Dev Extension** |
+
+They read from your own engine and send nothing anywhere else.
 
 ## Use it from an AI assistant
 
@@ -28,12 +46,15 @@ The installer checks the SHA-512 of the download, and its [minisign](https://jed
 {
   "mcpServers": {
     "t3pt": {
-      "command": "t3pt-mcp",
+      "command": "npx",
+      "args": ["-y", "@t3ratech/t3pt-mcp"],
       "env": { "T3PT_API": "http://127.0.0.1:8080" }
     }
   }
 }
 ```
+
+The installer above also puts `t3pt-mcp` in `~/.local/bin`; use that as `command`, without `args`, if you have no Node.js.
 
 If the server needs a token, add `T3PT_TOKEN` to `env`.
 

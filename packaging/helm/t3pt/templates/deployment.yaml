@@ -7,6 +7,8 @@ metadata:
     app.kubernetes.io/instance: {{ .Release.Name }}
 spec:
   replicas: {{ .Values.replicaCount }}
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: t3pt
@@ -17,6 +19,8 @@ spec:
         app.kubernetes.io/name: t3pt
         app.kubernetes.io/instance: {{ .Release.Name }}
     spec:
+      securityContext:
+        fsGroup: 10001
       containers:
         - name: t3pt-server
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
@@ -32,16 +36,26 @@ spec:
               value: {{ .Values.env.T3PT_BIND | quote }}
             - name: T3PT_EMBEDDED_WORKER
               value: {{ .Values.env.T3PT_EMBEDDED_WORKER | quote }}
+            - name: T3PT_ALLOWED_HOSTS
+              value: {{ prepend .Values.allowedHosts (printf "%s-t3pt" .Release.Name) | join "," | quote }}
           readinessProbe:
             httpGet:
               path: /api/v1/health
               port: http
+              # The server answers only to names it knows, and the pod's address is not one.
+              httpHeaders:
+                - name: Host
+                  value: localhost
             initialDelaySeconds: 5
             periodSeconds: 10
           livenessProbe:
             httpGet:
               path: /api/v1/health
               port: http
+              # The server answers only to names it knows, and the pod's address is not one.
+              httpHeaders:
+                - name: Host
+                  value: localhost
             initialDelaySeconds: 10
             periodSeconds: 20
           securityContext:
@@ -49,8 +63,19 @@ spec:
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           volumeMounts:
-            - name: artefacts
-              mountPath: /var/lib/t3pt/artefacts
+            - name: data
+              mountPath: /var/lib/t3pt
+            - name: tmp
+              mountPath: /tmp
+            - name: shm
+              mountPath: /dev/shm
       volumes:
-        - name: artefacts
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ .Release.Name }}-t3pt
+        - name: tmp
           emptyDir: {}
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 512Mi

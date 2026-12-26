@@ -1,0 +1,18 @@
+<idea-plugin>
+  <id>zw.co.t3ratech.powertesting</id>
+  <name>T3rnel Power Testing</name>
+  <vendor url="https://power-testing.t3ratech.co.zw">T3ratech</vendor>
+  <description><![CDATA[
+    <p>See the test runs and findings of your own <a href="https://power-testing.t3ratech.co.zw">T3rnel Power Testing</a> engine beside your code.</p>
+    <ul>
+      <li>Every project, its runs with their state, and the findings of each run, the worst first.</li>
+      <li>Select a finding to read what was seen and the steps to see it again.</li>
+    </ul>
+    <p>Start your engine with <code>t3pt-server</code>. Set its address and token under Settings, Tools, Power Testing. The plugin only reads, and it sends nothing anywhere except to your engine.</p>
+  ]]></description>
+  <depends>com.intellij.modules.platform</depends>
+  <extensions defaultExtensionNs="com.intellij">
+    <toolWindow id="Power Testing" anchor="right" icon="AllIcons.General.InspectionsEye" factoryClass="zw.co.t3ratech.powertesting.FindingsWindow"/>
+    <applicationConfigurable parentId="tools" id="zw.co.t3ratech.powertesting" displayName="Power Testing" instance="zw.co.t3ratech.powertesting.SettingsPage"/>
+  </extensions>
+</idea-plugin>

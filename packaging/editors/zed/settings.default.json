@@ -1,0 +1,6 @@
+{
+  // Address of your engine
+  "api_url": "http://127.0.0.1:8080",
+  // Only when your engine asks for one
+  "token": ""
+}

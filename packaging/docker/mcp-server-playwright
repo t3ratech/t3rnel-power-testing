@@ -1,0 +1,5 @@
+#!/bin/sh
+# Playwright's MCP server on the image's own Chromium. The engine starts it with a cleared environment.
+# The container is the sandbox: Chromium's own needs rights that this image runs without.
+export PLAYWRIGHT_BROWSERS_PATH=/opt/playwright/browsers HOME=/tmp
+exec node /opt/playwright/node_modules/@playwright/mcp/cli.js --browser chromium --no-sandbox --isolated "$@"

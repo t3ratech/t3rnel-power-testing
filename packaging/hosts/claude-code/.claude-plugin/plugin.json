@@ -1,6 +1,6 @@
 {
   "name": "t3pt",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Autonomous multi-agent quality, accessibility, and verification suite for web, mobile, API, and MCP surfaces.",
   "author": {
     "name": "T3ratech"

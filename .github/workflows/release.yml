@@ -198,8 +198,11 @@ jobs:
             *.rpm
             *-packages.sha512
 
+  editors:
+    uses: ./.github/workflows/editors.yml
+
   release:
-    needs: [verify, build, packages]
+    needs: [verify, build, packages, editors]
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
@@ -278,8 +281,142 @@ jobs:
             org.opencontainers.image.source=https://github.com/t3ratech/t3rnel-power-testing
             org.opencontainers.image.licenses=Apache-2.0
 
-  registry:
+  server-image:
     needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - name: Take the released programs and console
+        id: programs
+        env:
+          RAW_VERSION: ${{ github.event.inputs.version || github.ref_name }}
+        run: |
+          scripts/image-context.sh "$RAW_VERSION" dist image
+          echo "version=${RAW_VERSION#v}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: image
+          file: packaging/docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/t3ratech/t3pt:${{ steps.programs.outputs.version }}
+            ghcr.io/t3ratech/t3pt:latest
+          labels: |
+            org.opencontainers.image.source=https://github.com/t3ratech/t3rnel-power-testing
+            org.opencontainers.image.licenses=Apache-2.0
+      - name: Publish the Helm chart
+        env:
+          VERSION: ${{ steps.programs.outputs.version }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          helm package packaging/helm/t3pt --version "$VERSION" --app-version "$VERSION"
+          echo "$TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          helm push "t3pt-$VERSION.tgz" oci://ghcr.io/t3ratech/charts
+
+  homebrew:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: t3ratech/homebrew-tap
+          ssh-key: ${{ secrets.TAP_DEPLOY_KEY }}
+          path: tap
+      - name: Publish the formula and install it
+        env:
+          RAW_VERSION: ${{ github.event.inputs.version || github.ref_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p tap/Formula
+          scripts/homebrew-formula.sh "$RAW_VERSION" dist > tap/Formula/t3pt.rb
+          git -C tap add Formula/t3pt.rb
+          git -C tap -c user.name=t3ratech -c user.email=noreply@github.com commit -m "t3pt ${RAW_VERSION#v}"
+          git -C tap push
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew install t3ratech/tap/t3pt
+          brew test t3ratech/tap/t3pt
+
+  action:
+    needs: runner-image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: t3ratech/t3rnel-power-testing-action
+          ssh-key: ${{ secrets.ACTION_DEPLOY_KEY }}
+          path: action
+          fetch-depth: 0
+      - name: Publish this release of the action
+        env:
+          RAW_VERSION: ${{ github.event.inputs.version || github.ref_name }}
+        run: |
+          set -euo pipefail
+          tag="v${RAW_VERSION#v}"
+          cp action.yml LICENSE action/
+          cd action
+          git add -A
+          git -c user.name=t3ratech -c user.email=noreply@github.com commit --allow-empty -m "t3pt-runner ${tag#v}"
+          git tag "$tag"
+          git tag --force "${tag%%.*}"
+          git push origin HEAD "$tag"
+          git push --force origin "${tag%%.*}"
+
+  npm:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - name: Publish the npm packages, the programs before the one that needs them
+        env:
+          RAW_VERSION: ${{ github.event.inputs.version || github.ref_name }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          scripts/package-npm.sh "${RAW_VERSION#v}" dist npm
+          for name in linux-x64 linux-arm64 main; do npm publish --provenance "./npm/$name"; done
+
+  registry:
+    needs: npm
     runs-on: ubuntu-latest
     permissions:
       contents: read

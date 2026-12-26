@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "properties": {
+    "api_url": { "type": "string", "description": "Address of your engine" },
+    "token": { "type": "string", "description": "T3PT_API_TOKEN of your engine, when it has one" },
+    "path": { "type": "string", "description": "A t3pt-mcp that is already on this computer" }
+  }
+}

@@ -1,0 +1,10 @@
+id = "t3rnel-power-testing"
+name = "T3rnel Power Testing"
+description = "Start test runs and read their findings from Zed's agent, with your own T3rnel Power Testing engine."
+version = "0.1.7"
+schema_version = 1
+authors = ["T3ratech"]
+repository = "https://github.com/t3ratech/t3rnel-power-testing"
+
+[context_servers.t3pt]
+name = "T3rnel Power Testing"
