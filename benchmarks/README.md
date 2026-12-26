@@ -2,6 +2,7 @@
 
 The Bug Zoo is a small shop with 12 planted faults and a second version without them. A tool or a model
 tests both versions without knowing which is which, and reports what it finds in its own words.
+The pages of both versions use the same words and never say which one they are.
 
 - **Recall** is the share of the 12 planted faults that were reported.
 - **Precision** is the planted faults found, divided by those plus every fault reported on the version that has none.
