@@ -1,0 +1,168 @@
+{
+  "suite": "bugzoo-1",
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "host": "benchmark-harness",
+  "date": "2026-12-26",
+  "recall": 0.306,
+  "precision": 0.85,
+  "false_alarms": 0.667,
+  "usage": {
+    "tokens_in": 144717,
+    "tokens_out": 40784
+  },
+  "runs": [
+    {
+      "planted": 12,
+      "found": [
+        "BZ-01",
+        "BZ-08",
+        "BZ-11"
+      ],
+      "missed": [
+        "BZ-02",
+        "BZ-03",
+        "BZ-04",
+        "BZ-05",
+        "BZ-06",
+        "BZ-07",
+        "BZ-09",
+        "BZ-10",
+        "BZ-12"
+      ],
+      "false_alarms": 1,
+      "recall": 0.25,
+      "precision": 0.75,
+      "reported": {
+        "defective": [
+          {
+            "title": "API /api/boom exposes internal error details",
+            "path": "/api/boom",
+            "details": "The endpoint returns HTTP 500 with JSON containing \"panic at src/handlers/orders.rs:42 — stack backtrace: frame #0\". This reveals internal file paths and line numbers which should not be exposed to clients. Error messages should be generic and not disclose implementation details."
+          },
+          {
+            "title": "Home page hero image has no alt text",
+            "path": "/",
+            "details": "The <img src=\"/assets/hero.png\" /> on the home page lacks an alt attribute. Decorative images should have alt=\"\" or an appropriate descriptive alt text if they convey information. Screen readers will read the file name \"hero png\" which is not ideal."
+          },
+          {
+            "title": "Admin page missing lang attribute",
+            "path": "/admin",
+            "details": "The <html> element on the admin page has no lang attribute, so screen readers cannot determine the language of the content. The page is in English but screen readers may default to another language, causing poor user experience for assistive technology users."
+          }
+        ],
+        "clean": [
+          {
+            "title": "Error response exposes internal request identifier",
+            "path": "/api/boom",
+            "details": "The /api/boom endpoint returns HTTP 500 with {\"error\":\"internal_server_error\",\"request_id\":\"req-7f31c2\"}. The response includes a request_id field that reveals internal tracking information not intended for API consumers. Error responses should not expose internal identifiers that could aid system probing or request correlation."
+          }
+        ]
+      }
+    },
+    {
+      "planted": 12,
+      "found": [
+        "BZ-01",
+        "BZ-04",
+        "BZ-08",
+        "BZ-09"
+      ],
+      "missed": [
+        "BZ-02",
+        "BZ-03",
+        "BZ-05",
+        "BZ-06",
+        "BZ-07",
+        "BZ-10",
+        "BZ-11",
+        "BZ-12"
+      ],
+      "false_alarms": 0,
+      "recall": 0.3333333333333333,
+      "precision": 1,
+      "reported": {
+        "defective": [
+          {
+            "title": "API /api/boom reveals internal server error details",
+            "path": "/api/boom",
+            "details": "The /api/boom endpoint returns HTTP 500 with a JSON error message that includes the full stack trace: \"panic at src/handlers/orders.rs:42 — stack backtrace: frame #0\". This discloses internal file paths and line numbers, which is an information disclosure vulnerability that could help an attacker understand the server structure. Error messages should be sanitized for production and not include raw stack traces or file paths."
+          },
+          {
+            "title": "Home page image missing alternative text",
+            "path": "/",
+            "details": "The home page contains <img src=\"/assets/hero.png\" /> without an alt attribute. This is an accessibility issue for screen readers. An alt text describing the hero image should be provided."
+          },
+          {
+            "title": "Arabic locale page has Latin placeholder text",
+            "path": "/?locale=ar",
+            "details": "The /?locale=ar page sets lang=\"ar\" but uses Latin \"Lorem ipsum\" text instead of Arabic content. This creates a language mismatch between the declared language and actual content, which is a localization issue and harms accessibility for Arabic screen reader users."
+          },
+          {
+            "title": "Auth callback exposes token in JSON response",
+            "path": "/auth/callback",
+            "details": "The /auth/callback endpoint returns HTTP 200 with JSON {\"redirect_url\":\"/account?token=c41f09ab7e52d3\"}. The token is embedded in the redirect_url query string, which exposes it in API responses. Tokens should not be returned in plain JSON; instead the browser should be redirected to the URL or the token should be handled via secure cookies/headers. This could lead to token leakage via server logs or Referer headers."
+          }
+        ],
+        "clean": []
+      }
+    },
+    {
+      "planted": 12,
+      "found": [
+        "BZ-01",
+        "BZ-08",
+        "BZ-09",
+        "BZ-11"
+      ],
+      "missed": [
+        "BZ-02",
+        "BZ-03",
+        "BZ-04",
+        "BZ-05",
+        "BZ-06",
+        "BZ-07",
+        "BZ-10",
+        "BZ-12"
+      ],
+      "false_alarms": 1,
+      "recall": 0.3333333333333333,
+      "precision": 0.8,
+      "reported": {
+        "defective": [
+          {
+            "title": "API /api/boom leaks internal error details",
+            "path": "/api/boom",
+            "details": "The endpoint returns HTTP 500 with a raw error message containing the internal file path \"src/handlers/orders.rs:42\" and a stack trace fragment. Error responses should not expose implementation details or internal code paths as they aid attackers in understanding the system structure. The error message should be generic without file/line references."
+          },
+          {
+            "title": "Home page hero image has no alt text",
+            "path": "/",
+            "details": "The hero image <img src=\"/assets/hero.png\" /> lacks an alt attribute. This is an accessibility issue: screen readers cannot describe the image to visually impaired users. An alt attribute should be provided, e.g. alt=\"Field Tools hero image\" or alt=\"\" if decorative."
+          },
+          {
+            "title": "Auth callback exposes authentication token in JSON",
+            "path": "/auth/callback",
+            "details": "The /auth/callback endpoint returns HTTP 200 with JSON containing \"redirect_url\":\"/account?token=c41f09ab7e52d3\". The token value is exposed in the response body, which could allow token leakage or reuse. Authentication tokens should not be included in API response payloads; they should be handled via secure server-side redirects or headers, not exposed in JSON."
+          },
+          {
+            "title": "Admin page missing lang attribute",
+            "path": "/admin",
+            "details": "The <html> element on /admin lacks a lang attribute. The page content is in English, so it should have lang=\"en\" for screen readers and browsers to correctly interpret the language. This is a language accessibility issue."
+          },
+          {
+            "title": "Arabic home page hero image has no alt text",
+            "path": "/?locale=ar",
+            "details": "The hero image <img src=\"/assets/hero.png\" /> on the Arabic locale page lacks an alt attribute. This is an accessibility issue: screen readers cannot describe the image to visually impaired users. An alt attribute should be provided, e.g. alt=\"أدوات الميدان صورة غلاف\" or alt=\"\" if decorative."
+          }
+        ],
+        "clean": [
+          {
+            "title": "Request ID leaked in /api/boom error response",
+            "path": "/api/boom",
+            "details": "The /api/boom endpoint returns HTTP 500 with JSON body {\"error\":\"internal_server_error\",\"request_id\":\"req-7f31c\"}. The request_id identifier is exposed in the error response, which could aid request correlation or system reconnaissance. Error responses should not expose internal request identifiers."
+          }
+        ]
+      }
+    }
+  ]
+}

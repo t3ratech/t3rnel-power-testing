@@ -32,3 +32,9 @@ t3pt-bugzoo score reports.json
 
 `reports.json` is `{"defective": [{"title": "...", "path": "/", "details": "..."}], "clean": []}`.
 To have a result listed, open an issue with that file, the tool's version and how you ran it.
+
+## Results
+
+The published results are on [the benchmark page](https://power-testing.t3ratech.co.zw/benchmark). Every report behind
+them is in [`results/`](results), so you can judge each false alarm yourself. All of them were made with `run.mjs`, three
+runs per model. They compare models with the plain harness and say nothing about the engine.

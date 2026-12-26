@@ -17,7 +17,7 @@ services:
       retries: 10
 
   server:
-    image: ghcr.io/t3ratech/t3pt:${T3PT_VERSION:-0.1.7}
+    image: ghcr.io/t3ratech/t3pt:${T3PT_VERSION:-0.1.8}
     restart: unless-stopped
     depends_on:
       postgres:
@@ -48,7 +48,7 @@ services:
       - ALL
 
   worker:
-    image: ghcr.io/t3ratech/t3pt:${T3PT_VERSION:-0.1.7}
+    image: ghcr.io/t3ratech/t3pt:${T3PT_VERSION:-0.1.8}
     restart: unless-stopped
     entrypoint: ["/usr/local/bin/t3pt-worker"]
     depends_on:

@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
-"""GitHub starts none of a workflow's jobs when one of them calls a workflow that asks for more than the job was given."""
+"""Checks on the workflows that GitHub itself makes only when a release runs.
+
+GitHub starts none of a workflow's jobs when one of them calls a workflow that asks for more than the job was given.
+A gem installed without a version changes what a release is built with from one day to the next.
+"""
 import pathlib
+import re
 import sys
 
 import yaml
@@ -17,9 +22,19 @@ def missing(given, asked):
 assert missing({}, {"contents": "read"}) == ["contents: read"]
 assert missing({"contents": "read"}, {"contents": "read"}) == []
 
+
+
+def unpinned(text):
+    return [line.strip() for line in text.splitlines() if re.search(r"\bgem install\b", line) and not re.search(r"(--version|-v)[ =]\d", line)]
+
+
+assert unpinned("sudo gem install fpm --no-document") == ["sudo gem install fpm --no-document"]
+assert unpinned("sudo gem install fpm --version 1.18.0 --no-document") == []
+
 problems = []
 for path in sorted(folder.glob("*.yml")):
     workflow = load(path)
+    problems += [f"{path.name}: no fixed version in: {line}" for line in unpinned(path.read_text())]
     for name, job in workflow["jobs"].items():
         if not str(job.get("uses", "")).startswith("./"):
             continue

@@ -35,7 +35,7 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v4
-      - uses: t3ratech/t3rnel-power-testing-action@v0.1.7
+      - uses: t3ratech/t3rnel-power-testing-action@v0.1.8
         with:
           organisation: YOUR-ORGANISATION-ID
           fail-on: high
@@ -47,7 +47,7 @@ Set the CI/CD variable `T3PT_ORGANISATION` to your organisation ID, then:
 
 ```yaml
 include:
-  - remote: https://raw.githubusercontent.com/t3ratech/t3rnel-power-testing/v0.1.7/packaging/ci/gitlab.yml
+  - remote: https://raw.githubusercontent.com/t3ratech/t3rnel-power-testing/v0.1.8/packaging/ci/gitlab.yml
 ```
 
 ## In Bitbucket Pipelines
@@ -59,7 +59,7 @@ pipelines:
   default:
     - step:
         name: Power Testing
-        image: ghcr.io/t3ratech/t3pt-runner:0.1.7
+        image: ghcr.io/t3ratech/t3pt-runner:0.1.8
         oidc:
           audiences:
             - https://power-testing.t3ratech.co.zw/org/YOUR-ORGANISATION-ID
@@ -89,7 +89,7 @@ scanner that is missing is skipped, and the result lists the ones that ran.
 
 ```bash
 docker run -d --restart unless-stopped -v t3pt-runner:/home/runner/.t3pt \
-  ghcr.io/t3ratech/t3pt-runner:0.1.7 run --clone-url 'https://github.com/{repo}.git'
+  ghcr.io/t3ratech/t3pt-runner:0.1.8 run --clone-url 'https://github.com/{repo}.git'
 ```
 
 ## Read a result
