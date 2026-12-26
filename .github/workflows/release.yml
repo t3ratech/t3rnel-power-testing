@@ -67,15 +67,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Linux builds on the oldest runner, so the programs also start on systems with an older glibc.
         include:
           - target: x86_64-unknown-linux-gnu
-            os: ubuntu-latest
+            os: ubuntu-22.04
             artifact: tar.gz
           - target: aarch64-unknown-linux-gnu
-            os: ubuntu-24.04-arm
+            os: ubuntu-22.04-arm
             artifact: tar.gz
           - target: aarch64-apple-darwin
-            os: macos-14
+            os: macos-latest
             artifact: tar.gz
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
