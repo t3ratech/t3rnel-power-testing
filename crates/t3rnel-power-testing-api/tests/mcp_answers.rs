@@ -67,6 +67,7 @@ async fn every_default_tool_answers_as_its_schema_says() {
     c.call("t3pt_project_list", json!({})).await;
     c.call("t3pt_surface_create", json!({"project_id": project, "name": "web", "base": "http://127.0.0.1:9"})).await;
     c.call("t3pt_surface_list", json!({"project_id": project})).await;
+    c.call("t3pt_scope_verify", json!({"project_id": project, "target_url": "http://127.0.0.1:9", "mode": "attestation", "env": "local"})).await;
     c.call("t3pt_document_add", json!({"project_id": project, "title": "Spec", "body": "# Shop\n\nA paid order cannot be paid again.\n"})).await;
     let run = id(&c.call("t3pt_run_launch", json!({"project_id": project, "name": "first", "max_cycles": 1})).await["run"]["id"]);
     c.call("t3pt_run_list", json!({"project_id": project})).await;

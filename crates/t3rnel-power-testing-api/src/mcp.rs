@@ -126,8 +126,8 @@ async fn execute_hosted_mcp_tool(
         ));
     }
 
-    let gw = build_mcp_gateway(s).await;
-    let target = extract_target_url(args).unwrap_or_else(|| "internal".to_string());
+    let target = opened_address(spec.name, args).unwrap_or_else(|| "internal".to_string());
+    let gw = build_mcp_gateway(s, &target).await;
     let cfg = s.config.read().await.clone();
     let env = if cfg.local_only {
         EnvironmentTag::Local
@@ -208,12 +208,13 @@ async fn execute_hosted_mcp_tool(
     }))
 }
 
-async fn build_mcp_gateway(s: &ApiState) -> Gateway {
+/// `target` is the address this call opens, or "internal". Only that one address is in scope.
+async fn build_mcp_gateway(s: &ApiState, target: &str) -> Gateway {
     let mut role_tools = BTreeMap::new();
     let names: Vec<String> = mcp_catalog().into_iter().map(|t| t.name.to_string()).collect();
     role_tools.insert(AgentRole::Conductor.as_str().to_string(), names);
     let policy = GatewayPolicy {
-        scope_allow: vec![],
+        scope_allow: if target == "internal" { vec![] } else { vec![target.to_string()] },
         scope_deny: vec![],
         role_tools,
         role_rate_per_min: BTreeMap::from([(AgentRole::Conductor.as_str().to_string(), 1200)]),
@@ -225,16 +226,14 @@ async fn build_mcp_gateway(s: &ApiState) -> Gateway {
     Gateway::new(CompiledPolicy::compile(policy), Arc::new(LockedSecretBroker))
 }
 
-fn extract_target_url(args: &Value) -> Option<String> {
-    for k in ["target_url", "base"] {
-        if let Some(u) = args.get(k).and_then(Value::as_str) {
-            let t = u.trim();
-            if t.starts_with("http://") || t.starts_with("https://") {
-                return Some(t.to_string());
-            }
-        }
+/// The address the tool itself opens. Other tools only store the addresses they are given, and a
+/// run checks each one against the project's scope before an agent opens it.
+fn opened_address(tool: &str, args: &Value) -> Option<String> {
+    if tool != "t3pt_scope_verify" {
+        return None;
     }
-    None
+    let url = args.get("target_url")?.as_str()?.trim();
+    (url.starts_with("http://") || url.starts_with("https://")).then(|| url.to_string())
 }
 
 fn extract_run_id(args: &Value) -> Option<RunId> {
