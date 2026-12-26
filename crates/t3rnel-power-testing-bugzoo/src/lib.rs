@@ -2,12 +2,14 @@
 
 pub mod eval;
 pub mod export;
+pub mod score;
 pub mod sut;
 mod templates;
 pub mod trackers;
 
 pub use eval::*;
 pub use export::*;
+pub use score::*;
 pub use sut::*;
 pub use trackers::*;
 

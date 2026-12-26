@@ -35,6 +35,13 @@ jobs:
           T3PT_TEST_DATABASE_URL: postgres://postgres:test@127.0.0.1:5432/t3pt_test
           T3PT_VAULT_MASTER_KEY: a-key-for-this-test-run-only
         run: cargo test --workspace --no-fail-fast
+      - name: Keep the Bug Zoo program for benchmark runs
+        run: cargo build -p t3rnel-power-testing-bugzoo --bin t3pt-bugzoo && strip target/debug/t3pt-bugzoo
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: t3pt-bugzoo
+          path: target/debug/t3pt-bugzoo
+          retention-days: 7
       - name: Check driver pinning and security invariants
         run: |
           if grep -rnE '@latest|npx -y' crates/ bins/; then

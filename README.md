@@ -102,6 +102,7 @@ cargo run -p t3pt-mcp
 - [Scan your code on your own machine or in your pipeline](docs/scan-your-code.md)
 - [Configuration and CLI reference](docs/cli-reference.md)
 - [Architecture overview](docs/architecture.md)
+- [Bug Zoo benchmark: test a model or a tool](benchmarks/README.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
 
