@@ -17,7 +17,7 @@ VER="0.1.9"
 # Build fake release directory
 REL="$TMP/releases"
 mkdir -p "$REL/download/v${VER}" "$TMP/src/t3pt-${VER}-${TARGET}/bin" "$TMP/src/t3pt-${VER}-${TARGET}/share/t3pt/console"
-for b in t3pt t3pt-server t3pt-worker t3pt-mcp t3pt-plugin; do
+for b in t3pt t3pt-server t3pt-worker t3pt-mcp t3pt-plugin t3pt-runner; do
   printf '#!/bin/sh\necho %s\n' "$b" > "$TMP/src/t3pt-${VER}-${TARGET}/bin/$b"
   chmod +x "$TMP/src/t3pt-${VER}-${TARGET}/bin/$b"
 done

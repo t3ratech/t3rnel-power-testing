@@ -17,7 +17,7 @@
 set -euo pipefail
 
 REPO="${T3PT_RELEASE_REPO:-t3ratech/t3rnel-power-testing}"
-BINARIES=(t3pt t3pt-server t3pt-worker t3pt-mcp t3pt-plugin)
+BINARIES=(t3pt t3pt-server t3pt-worker t3pt-mcp t3pt-plugin t3pt-runner)
 # Pinned release signing public key (override only for test fixtures via T3PT_MINISIGN_PUBKEY)
 MINISIGN_PUBKEY="${T3PT_MINISIGN_PUBKEY:-RWRpei7ou62l9bzsO8RFZgJUObPUkJY47NZuaV3A5ZMng/NYRVXq4Wag}"
 REQUIRE_SIG="${T3PT_REQUIRE_SIG:-0}"

@@ -78,6 +78,7 @@ cargo run -p t3pt-mcp
 ## Documentation
 
 - [User guide](docs/user-guide.md)
+- [Scan your code on your own machine or in your pipeline](docs/scan-your-code.md)
 - [Configuration and CLI reference](docs/cli-reference.md)
 - [Architecture overview](docs/architecture.md)
 - [Contributing](CONTRIBUTING.md)

@@ -295,6 +295,9 @@ pub fn build_scanner_command(
     let args = match kind {
         ScannerKind::Trivy => vec![
             "fs".into(),
+            // Gitleaks looks for secrets, and hides them.
+            "--scanners".into(),
+            "vuln,misconfig".into(),
             "--format".into(),
             "sarif".into(),
             "--output".into(),
@@ -310,6 +313,10 @@ pub fn build_scanner_command(
         ],
         ScannerKind::Semgrep => vec![
             "scan".into(),
+            "--config".into(),
+            "p/default".into(),
+            "--metrics".into(),
+            "off".into(),
             "--sarif".into(),
             "--output".into(),
             out_str,
@@ -324,6 +331,8 @@ pub fn build_scanner_command(
             "--report-path".into(),
             out_str,
             "--no-git".into(),
+            // The report must not repeat the secret it found.
+            "--redact".into(),
         ],
         ScannerKind::Trufflehog => vec![
             "filesystem".into(),

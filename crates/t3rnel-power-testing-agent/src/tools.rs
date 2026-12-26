@@ -184,8 +184,7 @@ fn spec_for(name: &str) -> Option<ToolSpec> {
         }), &["url"])),
         names::RUN_SCANNER => ("Run an external security, TLS, accessibility, or performance scanner normalized via SARIF.", obj(json!({
             "scanner": s("scanner id e.g. trivy, semgrep, gitleaks, nuclei, testssl, shcheck, lighthouse, pa11y"),
-            "target": s("target URL or repository path"),
-            "prefer_docker": {"type":"boolean"}
+            "target": s("target URL or repository path")
         }), &["scanner", "target"])),
         names::SEARCH_DOCS => ("Search ingested project knowledge and documents.", obj(json!({
             "query": s("search terms"),
