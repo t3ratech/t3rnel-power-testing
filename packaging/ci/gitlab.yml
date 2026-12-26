@@ -1,0 +1,12 @@
+# Scans the repository inside your GitLab pipeline. Set the CI/CD variable T3PT_ORGANISATION to your
+# organisation ID from the Power Testing portal, and include this file from .gitlab-ci.yml.
+power-testing:
+  stage: test
+  image:
+    name: ghcr.io/t3ratech/t3pt-runner:0.1.5
+    entrypoint: [""]
+  id_tokens:
+    T3PT_ID_TOKEN:
+      aud: https://power-testing.t3ratech.co.zw/org/$T3PT_ORGANISATION
+  script:
+    - t3pt-runner ci

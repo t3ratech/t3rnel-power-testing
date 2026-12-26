@@ -52,6 +52,24 @@ jobs:
             fi
           done
 
+  runner-image:
+    # The image's own Linux has an older glibc than ubuntu-latest, and the test runs inside it.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Build the runner, its test and its image
+        run: |
+          set -euo pipefail
+          test_program=$(cargo test -p t3pt-runner --test whole_path --no-run --message-format=json \
+            | jq -r 'select(.executable != null and .target.name == "whole_path") | .executable')
+          mkdir -p image/amd64 && cp target/debug/t3pt-runner image/amd64/
+          docker build -f packaging/runner/Dockerfile --build-arg TARGETARCH=amd64 -t t3pt-runner:test image
+          echo "TEST_PROGRAM=$test_program" >> "$GITHUB_ENV"
+      - name: Scan a vulnerable project with the real scanners
+        run: docker run --rm -v "$PWD:$PWD:ro" --entrypoint "$TEST_PROGRAM" t3pt-runner:test --ignored --nocapture
+
   supply-chain:
     runs-on: ubuntu-latest
     steps:

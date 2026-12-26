@@ -41,10 +41,6 @@ impl RuntimeExecutor {
             .ok_or_else(|| format!("unknown scanner '{scanner_raw}'"))?;
         let target = req_str(args, "target")?;
         let (surface_id, env, _) = self.resolve_surface_and_target(args).await?;
-        let prefer_docker = args
-            .get("prefer_docker")
-            .and_then(|v| v.as_bool())
-            .unwrap_or(false);
 
         let exec = t3rnel_power_testing_gateway::run_scanner(
             &t3rnel_power_testing_gateway::ScannerRequest {
@@ -53,7 +49,6 @@ impl RuntimeExecutor {
                 environment: env,
                 hostile_authorized: true, // Gateway already authorized scope/attestation
                 timeout_secs: args.get("timeout_secs").and_then(|v| v.as_u64()),
-                prefer_docker,
             },
         )
         .await?;
@@ -74,7 +69,6 @@ impl RuntimeExecutor {
 
         Ok(json!({
             "scanner": kind.meta().id,
-            "runner": exec.runner,
             "findings_count": exec.findings.len(),
             "recorded_finding_ids": recorded_ids,
             "duration_ms": exec.duration_ms,

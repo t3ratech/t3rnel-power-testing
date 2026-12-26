@@ -8,15 +8,12 @@ pub use sarif::*;
 
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 use t3rnel_power_testing_core::{
     ActionClass, EnvironmentTag, Finding, FindingId, FindingStatus, ProjectId, RunId, SurfaceId,
 };
 use tokio::process::Command;
-
-pub const SCANNER_CONTAINER_IMAGE: &str = "ghcr.io/t3ratech/t3pt-scanners:0.1.0";
 
 const SCANNER_ENV_ALLOWLIST: &[&str] = &[
     "PATH",
@@ -39,22 +36,19 @@ pub struct ScannerRequest {
     pub hostile_authorized: bool,
     #[serde(default)]
     pub timeout_secs: Option<u64>,
-    #[serde(default)]
-    pub prefer_docker: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ScannerExecution {
     pub kind: ScannerKind,
-    pub runner: String,
     pub findings: Vec<ScannerFinding>,
     pub raw_output_bytes: usize,
     pub exit_code: Option<i32>,
     pub duration_ms: u64,
 }
 
-/// Validates action-class & environment policy, executes the scanner binary (or non-root
-/// pinned scanner container) with a bounded timeout, and parses SARIF/native output.
+/// Runs one installed scanner with a time limit, if policy allows it against this environment, and
+/// reads its findings. A scanner that produced no readable report is an error, never a clean scan.
 pub async fn run_scanner(req: &ScannerRequest) -> Result<ScannerExecution, String> {
     let meta = req.kind.meta();
     if !meta.action_class.allowed_on(req.environment) {
@@ -77,50 +71,18 @@ pub async fn run_scanner(req: &ScannerRequest) -> Result<ScannerExecution, Strin
     let (bin_name, bin_args) =
         build_scanner_command(req.kind, &req.target, &out_file, tmp_dir.path())?;
 
-    let resolved_local = which::which(&bin_name)
+    let program = which::which(&bin_name)
         .ok()
-        .or_else(|| meta.alt_binary.and_then(|b| which::which(b).ok()));
-
-    let use_docker = (req.prefer_docker || resolved_local.is_none())
-        && which::which("docker").is_ok();
-
-    let (program, args, runner_label): (PathBuf, Vec<String>, String) =
-        if !use_docker {
-            let local_path = resolved_local.ok_or_else(|| {
-                format!(
-                    "scanner '{}' binary not found on PATH (and docker fallback unavailable)",
-                    meta.id
-                )
-            })?;
-            (local_path, bin_args, "local".into())
-        } else {
-            let docker_bin = which::which("docker")
-                .map_err(|e| format!("docker binary lookup failed: {e}"))?;
-            let mount_arg = format!("{}:/work", tmp_dir.path().display());
-            let mut d_args = vec![
-                "run".into(),
-                "--rm".into(),
-                "--user".into(),
-                "10001:10001".into(),
-                "--cap-drop=ALL".into(),
-                "--security-opt=no-new-privileges".into(),
-                "-v".into(),
-                mount_arg,
-                SCANNER_CONTAINER_IMAGE.into(),
-                bin_name,
-            ];
-            let tmp_str = tmp_dir.path().to_string_lossy().into_owned();
-            for a in bin_args {
-                d_args.push(a.replace(&tmp_str, "/work"));
-            }
-            (docker_bin, d_args, format!("docker:{}", SCANNER_CONTAINER_IMAGE))
-        };
+        .or_else(|| meta.alt_binary.and_then(|b| which::which(b).ok()))
+        .ok_or_else(|| format!("scanner '{}' is not installed", meta.id))?;
 
     let timeout_secs = req.timeout_secs.unwrap_or(meta.default_timeout_secs).max(5);
     let started = Instant::now();
 
     let mut cmd = Command::new(&program);
-    cmd.args(&args)
+    cmd.args(&bin_args)
+        // Some scanners take settings from the folder they start in.
+        .current_dir(tmp_dir.path())
         .env_clear()
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -140,25 +102,29 @@ pub async fn run_scanner(req: &ScannerRequest) -> Result<ScannerExecution, Strin
         .map_err(|_| format!("scanner '{}' timed out after {}s", meta.id, timeout_secs))?
         .map_err(|e| format!("scanner '{}' process error: {e}", meta.id))?;
 
-    let raw_text = std::fs::read_to_string(&out_file)
-        .ok()
-        .filter(|s| !s.trim().is_empty())
+    let report = [out_file, tmp_dir.path().join("results_sarif.sarif")]
+        .iter()
+        .find_map(|f| std::fs::read_to_string(f).ok().filter(|s| !s.trim().is_empty()))
         .unwrap_or_else(|| String::from_utf8_lossy(&output.stdout).into_owned());
-    let raw_output_bytes = raw_text.len();
-
+    let failed = |why: &str| {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let mut last: Vec<&str> = stderr.lines().rev().filter(|l| !l.trim().is_empty()).take(5).collect();
+        last.reverse();
+        format!("scanner '{}' {why} ({}): {}", meta.id, output.status, last.join(" | "))
+    };
+    if report.trim().is_empty() && !output.status.success() {
+        return Err(failed("wrote no report"));
+    }
     let findings = if meta.supports_sarif {
-        parse_sarif(meta.id, &raw_text).unwrap_or_else(|_| {
-            parse_native_output(req.kind, &raw_text, &req.target)
-        })
+        parse_sarif(meta.id, &report).map_err(|_| failed("wrote a report that is not SARIF"))?
     } else {
-        parse_native_output(req.kind, &raw_text, &req.target)
+        parse_native_output(req.kind, &report, &req.target)
     };
 
     Ok(ScannerExecution {
         kind: req.kind,
-        runner: runner_label,
         findings,
-        raw_output_bytes,
+        raw_output_bytes: report.len(),
         exit_code: output.status.code(),
         duration_ms: started.elapsed().as_millis() as u64,
     })
@@ -257,7 +223,6 @@ mod tests {
             environment: EnvironmentTag::Production,
             hostile_authorized: true,
             timeout_secs: Some(30),
-            prefer_docker: false,
         };
         assert!(run_scanner(&req_prod).await.is_err());
 
@@ -267,7 +232,6 @@ mod tests {
             environment: EnvironmentTag::Local,
             hostile_authorized: false,
             timeout_secs: Some(30),
-            prefer_docker: false,
         };
         assert!(run_scanner(&req_unauth).await.is_err());
     }
