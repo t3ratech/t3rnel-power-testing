@@ -202,21 +202,7 @@ where
                 }
                 Ok(Val::Json(Value::Object(map)))
             }
-            Expr::Unary(op, e) => {
-                let v = eval_expr(e, env, ctx).await?.as_json();
-                Ok(Val::Json(match *op {
-                    "!" => Value::Bool(!truthy(&v)),
-                    "-" => json!(-as_num(&v)),
-                    "typeof" => Value::String(match v {
-                        Value::Null => "undefined",
-                        Value::Bool(_) => "boolean",
-                        Value::Number(_) => "number",
-                        Value::String(_) => "string",
-                        _ => "object",
-                    }.into()),
-                    _ => Value::Null,
-                }))
-            }
+            Expr::Unary(op, e) => Ok(Val::Json(eval_unary(op, &eval_expr(e, env, ctx).await?.as_json()))),
             Expr::Ternary(c, t, f) => {
                 let cv = eval_expr(c, env, ctx).await?.as_json();
                 eval_expr(if truthy(&cv) { t } else { f }, env, ctx).await
@@ -263,44 +249,73 @@ where
                     _ => Value::Null,
                 }))
             }
-            Expr::Call(recv, method_opt, arg_exprs, opt) => {
-                let mut args = Vec::with_capacity(arg_exprs.len());
-                for a in arg_exprs {
-                    args.push(eval_expr(a, env, ctx).await?);
-                }
-                if let (Expr::Var(ns), Some(m)) = (&**recv, method_opt.as_deref()) {
-                    if ns == "t3pt" {
-                        ctx.sdk_calls += 1;
-                        if ctx.sdk_calls > MAX_SDK_CALLS {
-                            return Err("max SDK calls (40) exceeded".into());
-                        }
-                        let payload = args.first().map(Val::as_json).unwrap_or_else(|| json!({}));
-                        let res = ctx.sdk.call(m, payload).await?;
-                        return Ok(Val::Json(res));
-                    }
-                    if let Some(res) = call_namespace(ns, m, &args)? {
-                        return Ok(Val::Json(res));
-                    }
-                }
-                match method_opt.as_deref() {
-                    Some(m) => {
-                        let rv = eval_expr(recv, env, ctx).await?.as_json();
-                        if *opt && rv.is_null() {
-                            return Ok(Val::Json(Value::Null));
-                        }
-                        Ok(Val::Json(call_method(rv, m, &args, ctx).await?))
-                    }
-                    None => match eval_expr(recv, env, ctx).await? {
-                        Val::Fn(params, body, closure) => {
-                            let jargs: Vec<Value> = args.iter().map(Val::as_json).collect();
-                            Ok(Val::Json(call_fn(&params, &body, &closure, &jargs, ctx).await?))
-                        }
-                        _ => Err("value is not callable".into()),
-                    },
-                }
+            Expr::Call(recv, method, args, opt) => {
+                eval_call(recv, method.as_deref(), args, *opt, env, ctx).await
             }
         }
     })
+}
+
+fn eval_unary(op: &str, v: &Value) -> Value {
+    match op {
+        "!" => Value::Bool(!truthy(v)),
+        "-" => json!(-as_num(v)),
+        "typeof" => Value::String(
+            match v {
+                Value::Null => "undefined",
+                Value::Bool(_) => "boolean",
+                Value::Number(_) => "number",
+                Value::String(_) => "string",
+                _ => "object",
+            }
+            .into(),
+        ),
+        _ => Value::Null,
+    }
+}
+
+async fn eval_call(
+    recv: &Expr,
+    method: Option<&str>,
+    arg_exprs: &[Expr],
+    optional: bool,
+    env: &mut Vec<BTreeMap<String, Val>>,
+    ctx: &mut EvalCtx<'_>,
+) -> Result<Val, String> {
+    let mut args = Vec::with_capacity(arg_exprs.len());
+    for a in arg_exprs {
+        args.push(eval_expr(a, env, ctx).await?);
+    }
+    if let (Expr::Var(ns), Some(m)) = (recv, method) {
+        if ns == "t3pt" {
+            ctx.sdk_calls += 1;
+            if ctx.sdk_calls > MAX_SDK_CALLS {
+                return Err("max SDK calls (40) exceeded".into());
+            }
+            let payload = args.first().map(Val::as_json).unwrap_or_else(|| json!({}));
+            let res = ctx.sdk.call(m, payload).await?;
+            return Ok(Val::Json(res));
+        }
+        if let Some(res) = call_namespace(ns, m, &args)? {
+            return Ok(Val::Json(res));
+        }
+    }
+    match method {
+        Some(m) => {
+            let rv = eval_expr(recv, env, ctx).await?.as_json();
+            if optional && rv.is_null() {
+                return Ok(Val::Json(Value::Null));
+            }
+            Ok(Val::Json(call_method(rv, m, &args, ctx).await?))
+        }
+        None => match eval_expr(recv, env, ctx).await? {
+            Val::Fn(params, body, closure) => {
+                let jargs: Vec<Value> = args.iter().map(Val::as_json).collect();
+                Ok(Val::Json(call_fn(&params, &body, &closure, &jargs, ctx).await?))
+            }
+            _ => Err("value is not callable".into()),
+        },
+    }
 }
 
 fn call_fn<'a, 's>(
@@ -325,6 +340,31 @@ where
             _ => Ok(Value::Null),
         }
     })
+}
+
+fn string_method(s: &str, method: &str, args: &[Val]) -> Result<Value, String> {
+    match method {
+        "toLowerCase" => Ok(Value::String(s.to_ascii_lowercase())),
+        "toUpperCase" => Ok(Value::String(s.to_ascii_uppercase())),
+        "trim" => Ok(Value::String(s.trim().to_string())),
+        "includes" => Ok(Value::Bool(
+            s.contains(&args.first().map(|v| val_to_str(&v.as_json())).unwrap_or_default()),
+        )),
+        "startsWith" => Ok(Value::Bool(
+            s.starts_with(&args.first().map(|v| val_to_str(&v.as_json())).unwrap_or_default()),
+        )),
+        "split" => {
+            let sep = args.first().map(|v| val_to_str(&v.as_json())).unwrap_or_default();
+            Ok(Value::Array(s.split(&sep).map(|p| Value::String(p.into())).collect()))
+        }
+        "slice" => {
+            let chars: Vec<char> = s.chars().collect();
+            let start = args.first().map(|v| as_num(&v.as_json()) as usize).unwrap_or(0).min(chars.len());
+            let end = args.get(1).map(|v| as_num(&v.as_json()) as usize).unwrap_or(chars.len()).min(chars.len()).max(start);
+            Ok(Value::String(chars[start..end].iter().collect()))
+        }
+        m => Err(format!("unsupported method '{m}'")),
+    }
 }
 
 async fn call_method(
@@ -416,25 +456,7 @@ async fn call_method(
             }
             Ok(Value::Array(out))
         }
-        (Value::String(s), "toLowerCase") => Ok(Value::String(s.to_ascii_lowercase())),
-        (Value::String(s), "toUpperCase") => Ok(Value::String(s.to_ascii_uppercase())),
-        (Value::String(s), "trim") => Ok(Value::String(s.trim().to_string())),
-        (Value::String(s), "includes") => Ok(Value::Bool(
-            s.contains(&args.first().map(|v| val_to_str(&v.as_json())).unwrap_or_default()),
-        )),
-        (Value::String(s), "startsWith") => Ok(Value::Bool(
-            s.starts_with(&args.first().map(|v| val_to_str(&v.as_json())).unwrap_or_default()),
-        )),
-        (Value::String(s), "split") => {
-            let sep = args.first().map(|v| val_to_str(&v.as_json())).unwrap_or_default();
-            Ok(Value::Array(s.split(&sep).map(|p| Value::String(p.into())).collect()))
-        }
-        (Value::String(s), "slice") => {
-            let chars: Vec<char> = s.chars().collect();
-            let start = args.first().map(|v| as_num(&v.as_json()) as usize).unwrap_or(0).min(chars.len());
-            let end = args.get(1).map(|v| as_num(&v.as_json()) as usize).unwrap_or(chars.len()).min(chars.len()).max(start);
-            Ok(Value::String(chars[start..end].iter().collect()))
-        }
+        (Value::String(s), m) => string_method(&s, m, args),
         (_, m) => Err(format!("unsupported method '{m}'")),
     }
 }

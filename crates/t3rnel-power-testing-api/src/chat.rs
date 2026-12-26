@@ -296,21 +296,7 @@ async fn handle_slash_command(
             let rollup = store::claims::rollup(&s.store, project_id).await?;
             Ok(format!("Claims rollup: {}", rollup))
         }
-        "/findings" => {
-            let Some(project_id) = pid else {
-                return Ok("Select a project first to inspect findings.".into());
-            };
-            let rows = store::findings::for_project(&s.store, project_id, None).await?;
-            if rows.is_empty() {
-                return Ok("No findings recorded for the active project yet.".into());
-            }
-            let lines: Vec<String> = rows
-                .iter()
-                .take(8)
-                .map(|f| format!("- [{} / {}] {}", f.severity.as_str(), f.status.as_str(), f.title))
-                .collect();
-            Ok(format!("Recent findings ({} total):\n{}", rows.len(), lines.join("\n")))
-        }
+        "/findings" => recent_findings(s, pid).await,
         "/gate" => {
             let Some(run_id) = rid else {
                 return Ok("Select an active run first to check its release gate.".into());
@@ -324,32 +310,7 @@ async fn handle_slash_command(
                 Ok("No gate evaluation persisted for this run yet.".into())
             }
         }
-        "/run" => {
-            let Some(project_id) = pid else {
-                return Ok("Select a project first before launching a run.".into());
-            };
-            let name = if rest.is_empty() {
-                format!("chat-run-{}", chrono::Utc::now().format("%H%M%S"))
-            } else {
-                rest
-            };
-            let row = store::runs::create(
-                &s.store,
-                &store::NewRun {
-                    project_id,
-                    name,
-                    max_cycles: 12,
-                    config: json!({"source": "chat"}),
-                },
-            )
-            .await?;
-            if let Some(l) = &s.launcher {
-                l.launch(row.id, project_id).await?;
-                Ok(format!("Launched run {} ({}).", row.name, row.id))
-            } else {
-                Ok(format!("Created draft run {} ({}).", row.name, row.id))
-            }
-        }
+        "/run" => start_named_run(s, pid, rest).await,
         "/pause" => {
             let Some(run_id) = rid else {
                 return Ok("No active run selected to pause.".into());
@@ -365,5 +326,48 @@ async fn handle_slash_command(
             Ok(format!("Run {} stopped.", run_id))
         }
         other => Ok(format!("Unknown command '{}'. Try /help.", other)),
+    }
+}
+
+async fn recent_findings(s: &ApiState, pid: Option<ProjectId>) -> anyhow::Result<String> {
+    let Some(project_id) = pid else {
+        return Ok("Select a project first to inspect findings.".into());
+    };
+    let rows = store::findings::for_project(&s.store, project_id, None).await?;
+    if rows.is_empty() {
+        return Ok("No findings recorded for the active project yet.".into());
+    }
+    let lines: Vec<String> = rows
+        .iter()
+        .take(8)
+        .map(|f| format!("- [{} / {}] {}", f.severity.as_str(), f.status.as_str(), f.title))
+        .collect();
+    Ok(format!("Recent findings ({} total):\n{}", rows.len(), lines.join("\n")))
+}
+
+async fn start_named_run(s: &ApiState, pid: Option<ProjectId>, rest: String) -> anyhow::Result<String> {
+    let Some(project_id) = pid else {
+        return Ok("Select a project first before launching a run.".into());
+    };
+    let name = if rest.is_empty() {
+        format!("chat-run-{}", chrono::Utc::now().format("%H%M%S"))
+    } else {
+        rest
+    };
+    let row = store::runs::create(
+        &s.store,
+        &store::NewRun {
+            project_id,
+            name,
+            max_cycles: 12,
+            config: json!({"source": "chat"}),
+        },
+    )
+    .await?;
+    if let Some(l) = &s.launcher {
+        l.launch(row.id, project_id).await?;
+        Ok(format!("Launched run {} ({}).", row.name, row.id))
+    } else {
+        Ok(format!("Created draft run {} ({}).", row.name, row.id))
     }
 }

@@ -1,7 +1,14 @@
 //! Tool executor mapping agent calls onto gateway-mediated drivers, HTTP client,
 //! artefact store, worktree-confined test emitter, and database repository.
 
+mod approval;
+mod args;
+#[cfg(test)]
+mod default_driver_tests;
 mod evidence;
+#[cfg(test)]
+mod lost_browser_tests;
+mod page;
 mod tools_browser;
 mod tools_code;
 mod tools_state;
@@ -14,63 +21,19 @@ use std::sync::{Arc, Mutex};
 use t3rnel_power_testing_bus::Bus;
 use t3rnel_power_testing_core::*;
 use t3rnel_power_testing_gateway::{
-    ActionRequest, ApprovalBroker, ApprovalError, ApprovalGrant, ApprovalRequest, CompiledPolicy,
-    DriverAction, Gateway, GatewayDriverHandle, GatewayHttpClient, GatewayPolicy,
+    ActionRequest, CompiledPolicy, DriverAction, Gateway, GatewayDriverHandle, GatewayHttpClient, GatewayPolicy,
     LockedSecretBroker, SecretBroker, Snapshot, StoreVaultBroker,
 };
-use t3rnel_power_testing_host::ports::{InboxQuestion, OperatorInbox};
+use t3rnel_power_testing_host::ports::OperatorInbox;
 use t3rnel_power_testing_store::{self as store, Store};
 use url::Url;
 
+pub use approval::InboxApprovalBroker;
+pub(crate) use args::*;
+pub use page::{extract_headings_and_landmarks, synthesize_dom_artefact};
+
 use crate::loop_::ToolExecutor;
 use crate::tools::names;
-
-pub struct InboxApprovalBroker {
-    pub inbox: Arc<dyn OperatorInbox>,
-    pub project_id: ProjectId,
-}
-
-#[async_trait]
-impl ApprovalBroker for InboxApprovalBroker {
-    async fn request(&self, req: &ApprovalRequest) -> Result<ApprovalGrant, ApprovalError> {
-        let q = InboxQuestion {
-            id: InboxId::new(),
-            project_id: self.project_id,
-            run_id: Some(req.run_id),
-            question: format!(
-                "Approve {} on '{}' by {}? Reason: {} Params: {}",
-                req.tool,
-                req.target,
-                req.agent.as_str(),
-                req.reason,
-                req.params_summary
-            ),
-            options: vec!["approve".into(), "deny".into()],
-            blocking: true,
-            context_refs: vec![],
-            asked_at: chrono::Utc::now(),
-        };
-        let id = self
-            .inbox
-            .ask(q)
-            .await
-            .map_err(|e| ApprovalError::Backend(e.to_string()))?;
-        let ans = self
-            .inbox
-            .wait_answer(id, std::time::Duration::from_secs(120))
-            .await
-            .map_err(|_| ApprovalError::Timeout)?;
-        let granted = ans
-            .as_deref()
-            .map(|a| a.trim().eq_ignore_ascii_case("approve") || a.trim().eq_ignore_ascii_case("yes"))
-            .unwrap_or(false);
-        Ok(ApprovalGrant {
-            granted,
-            grant_id: Some(id.to_string()),
-            expires_at: None,
-        })
-    }
-}
 
 #[derive(Clone)]
 pub struct ExecutorDeps {
@@ -541,6 +504,29 @@ impl RuntimeExecutor {
         Ok((args.clone(), target_hint))
     }
 
+    /// Stores the page, its console and its failed requests as evidence.
+    fn keep_page(&self, snap: &Snapshot) -> Vec<ArtefactRef> {
+        let console = json!({ "errors": snap.console_errors, "count": snap.console_errors.len() });
+        let network = json!({
+            "url": snap.url,
+            "failed_requests": snap.failed_requests,
+            "failed_count": snap.failed_requests.len(),
+        });
+        [
+            ("dom_compressed", "text/html", synthesize_dom_artefact(snap)),
+            ("console", "application/json", console.to_string()),
+            ("network_summary", "application/json", network.to_string()),
+        ]
+        .into_iter()
+        .filter_map(|(role, mime, content)| {
+            let mut kept = self.deps.store.artefacts().put(content.as_bytes(), mime).ok()?;
+            kept.role = role.into();
+            kept.label = Some(role.into());
+            Some(kept)
+        })
+        .collect()
+    }
+
     pub(crate) async fn record_observation(
         &self,
         surface: SurfaceId,
@@ -567,39 +553,7 @@ impl RuntimeExecutor {
             tracing::warn!("failed to record surface state touch: {e}");
         }
 
-        let mut artefacts = Vec::new();
-        let art_store = self.deps.store.artefacts();
-
-        let dom_html = synthesize_dom_artefact(snap);
-        if let Ok(mut aref) = art_store.put(dom_html.as_bytes(), "text/html") {
-            aref.role = "dom_compressed".into();
-            aref.label = Some("dom_compressed".into());
-            artefacts.push(aref);
-        }
-
-        let console_json = serde_json::to_vec(&json!({
-            "errors": snap.console_errors,
-            "count": snap.console_errors.len(),
-        }))
-        .unwrap_or_default();
-        if let Ok(mut aref) = art_store.put(&console_json, "application/json") {
-            aref.role = "console".into();
-            aref.label = Some("console".into());
-            artefacts.push(aref);
-        }
-
-        let net_json = serde_json::to_vec(&json!({
-            "url": snap.url,
-            "failed_requests": snap.failed_requests,
-            "failed_count": snap.failed_requests.len(),
-        }))
-        .unwrap_or_default();
-        if let Ok(mut aref) = art_store.put(&net_json, "application/json") {
-            aref.role = "network_summary".into();
-            aref.label = Some("network_summary".into());
-            artefacts.push(aref);
-        }
-
+        let artefacts = self.keep_page(snap);
         let obs = Observation {
             id: ObservationId::new(),
             run_id: self.deps.run_id,
@@ -646,133 +600,6 @@ impl RuntimeExecutor {
         );
         Ok(obs_id)
     }
-}
-
-fn escape_html(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-        .replace('\'', "&#39;")
-}
-
-pub fn extract_headings_and_landmarks(snap: &Snapshot) -> (Vec<String>, Vec<String>) {
-    let mut headings = Vec::new();
-    let mut landmarks = Vec::new();
-    for el in &snap.elements {
-        let role_low = el.role.as_deref().unwrap_or("").to_ascii_lowercase();
-        let kind_low = el.kind.to_ascii_lowercase();
-        if role_low == "heading" || matches!(kind_low.as_str(), "h1" | "h2" | "h3" | "heading") {
-            let label = el.name.trim();
-            if !label.is_empty() && headings.len() < 12 {
-                headings.push(label.to_string());
-            }
-        }
-        if matches!(
-            role_low.as_str(),
-            "main" | "navigation" | "banner" | "contentinfo" | "complementary" | "search"
-        ) && !landmarks.contains(&role_low)
-        {
-            landmarks.push(role_low);
-        }
-    }
-    if headings.is_empty() && !snap.title.trim().is_empty() {
-        headings.push(snap.title.trim().to_string());
-    }
-    if let Some(a11y) = &snap.a11y_tree {
-        let low = a11y.to_ascii_lowercase();
-        for lm in ["main", "navigation", "banner"] {
-            if low.contains(lm) && !landmarks.iter().any(|l| l == lm) {
-                landmarks.push(lm.into());
-            }
-        }
-    }
-    (headings, landmarks)
-}
-
-pub fn synthesize_dom_artefact(snap: &Snapshot) -> String {
-    let mut out = String::from("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">");
-    let title = if snap.title.trim().is_empty() {
-        "Untitled"
-    } else {
-        snap.title.trim()
-    };
-    out.push_str("<title>");
-    out.push_str(&escape_html(title));
-    out.push_str("</title></head><body><main role=\"main\">");
-    // The title stands in for a heading only when the driver reported none.
-    let has_heading = snap.elements.iter().any(|e| e.role.as_deref() == Some("heading"));
-    if !has_heading && !snap.title.trim().is_empty() {
-        out.push_str("<h1>");
-        out.push_str(&escape_html(snap.title.trim()));
-        out.push_str("</h1>");
-    }
-    for el in &snap.elements {
-        let role = el.role.as_deref().unwrap_or("").to_ascii_lowercase();
-        let kind = el.kind.to_ascii_lowercase();
-        let name = escape_html(el.name.trim());
-        if role == "heading" || matches!(kind.as_str(), "h1" | "h2" | "h3" | "heading") {
-            let tag = if kind == "h2" { "h2" } else { "h1" };
-            out.push('<');
-            out.push_str(tag);
-            out.push('>');
-            out.push_str(&name);
-            out.push_str("</");
-            out.push_str(tag);
-            out.push('>');
-        } else if kind == "a" || role == "link" || el.href.is_some() {
-            let href = escape_html(el.href.as_deref().unwrap_or("#"));
-            out.push_str("<a href=\"");
-            out.push_str(&href);
-            out.push_str("\">");
-            out.push_str(&name);
-            out.push_str("</a>");
-        } else if matches!(kind.as_str(), "input" | "textarea" | "select")
-            || matches!(role.as_str(), "textbox" | "searchbox" | "combobox")
-        {
-            out.push_str("<input type=\"text\"");
-            if !name.is_empty() {
-                out.push_str(" aria-label=\"");
-                out.push_str(&name);
-                out.push('"');
-            }
-            if let Some(ph) = el.placeholder.as_deref() {
-                out.push_str(" placeholder=\"");
-                out.push_str(&escape_html(ph));
-                out.push('"');
-            }
-            out.push('>');
-        } else if kind == "button" || role == "button" {
-            out.push_str("<button");
-            if name.is_empty() {
-                out.push('>');
-            } else {
-                out.push_str(" aria-label=\"");
-                out.push_str(&name);
-                out.push_str("\">");
-                out.push_str(&name);
-            }
-            out.push_str("</button>");
-        } else if kind == "img" || role == "img" {
-            out.push_str("<img src=\"");
-            out.push_str(&escape_html(el.href.as_deref().unwrap_or("/img.png")));
-            out.push('"');
-            if !name.is_empty() {
-                out.push_str(" alt=\"");
-                out.push_str(&name);
-                out.push('"');
-            }
-            out.push('>');
-        }
-    }
-    if !snap.text_digest.trim().is_empty() {
-        out.push_str("<section>");
-        let digest: String = snap.text_digest.chars().take(8000).collect();
-        out.push_str(&escape_html(&digest));
-        out.push_str("</section>");
-    }
-    out.push_str("</main></body></html>");
-    out
 }
 
 #[async_trait]
@@ -952,331 +779,5 @@ impl ToolExecutor for RuntimeExecutor {
             }
         }
         out
-    }
-}
-
-pub(crate) fn req_str(args: &Value, key: &str) -> Result<String, String> {
-    args.get(key)
-        .and_then(|v| v.as_str())
-        .map(String::from)
-        .ok_or_else(|| format!("{key} required"))
-}
-
-pub(crate) fn opt_any_str(args: &Value, keys: &[&str]) -> Option<String> {
-    keys.iter()
-        .find_map(|k| args.get(*k).and_then(|v| v.as_str()))
-        .map(String::from)
-}
-
-pub(crate) fn req_ref(args: &Value) -> Result<String, String> {
-    opt_any_str(args, &["ref", "reference"]).ok_or_else(|| "ref required".to_string())
-}
-
-pub(crate) fn opt_ref(args: &Value) -> Option<String> {
-    opt_any_str(args, &["ref", "reference"])
-}
-
-fn scrub_arg_fields(v: &Value) -> Value {
-    match v {
-        Value::Object(map) => {
-            let mut out = serde_json::Map::with_capacity(map.len());
-            for (k, val) in map {
-                let kl = k.to_ascii_lowercase();
-                if matches!(
-                    kl.as_str(),
-                    "password" | "token" | "secret" | "api_key" | "authorization" | "cookie"
-                ) {
-                    out.insert(k.clone(), json!("[REDACTED]"));
-                } else {
-                    out.insert(k.clone(), scrub_arg_fields(val));
-                }
-            }
-            Value::Object(out)
-        }
-        Value::Array(arr) => Value::Array(arr.iter().map(scrub_arg_fields).collect()),
-        other => other.clone(),
-    }
-}
-
-/// The URL a tool call names, if any. A vault `entry` is a secret name, not a
-/// place: `vault_login` acts on the surface's own origin.
-pub(crate) fn explicit_target(args: &Value) -> Option<String> {
-    args.get("url")
-        .and_then(|v| v.as_str())
-        .or_else(|| args.get("target").and_then(|v| v.as_str()))
-        .map(String::from)
-}
-
-#[cfg(test)]
-mod lost_browser_tests {
-    use super::*;
-    use t3rnel_power_testing_gateway::{
-        ActResult, Capabilities, DriverError, SessionSpec, SurfaceDriver,
-    };
-
-    /// A page whose browser goes away when `gone` is set.
-    struct Page {
-        gone: Arc<AtomicBool>,
-    }
-    #[async_trait]
-    impl SurfaceDriver for Page {
-        fn name(&self) -> &'static str {
-            "fake"
-        }
-        async fn capabilities(&self) -> Capabilities {
-            Capabilities::default()
-        }
-        async fn open(&mut self, _: SessionSpec) -> Result<(), DriverError> {
-            Ok(())
-        }
-        async fn snapshot(&mut self) -> Result<Snapshot, DriverError> {
-            Err(DriverError::Tool("unused".into()))
-        }
-        async fn act(&mut self, action: DriverAction) -> Result<ActResult, DriverError> {
-            if self.gone.load(Ordering::Relaxed) {
-                return Err(DriverError::Transport("Broken pipe (os error 32)".into()));
-            }
-            match action {
-                DriverAction::Click { .. } => Err(DriverError::Tool("no such element".into())),
-                _ => Ok(ActResult { ok: true, error: None, snapshot: None, screenshot_png: None, notes: vec![] }),
-            }
-        }
-        async fn close(&mut self) -> Result<(), DriverError> {
-            Ok(())
-        }
-    }
-
-    #[tokio::test]
-    async fn a_lost_browser_is_never_recorded_as_a_fault_of_the_site() {
-        let Ok(url) = std::env::var("T3PT_TEST_DATABASE_URL").or_else(|_| std::env::var("DATABASE_URL")) else {
-            return;
-        };
-        let st = Store::connect(&url).await.unwrap();
-        let project = store::projects::create(&st, "lost-browser", "live", &store::ProjectConfig::default()).await.unwrap().id;
-        let new_run = store::NewRun { project_id: project, name: "lost".into(), max_cycles: 1, config: json!({}) };
-        let run = store::runs::create(&st, &new_run).await.unwrap().id;
-        let surface: Surface = serde_json::from_value(json!({
-            "id": SurfaceId::new(), "project_id": project, "kind": SurfaceKind::WebConsumer, "name": "app",
-            "base": "http://127.0.0.1:9/", "env": EnvironmentTag::Local, "created_at": chrono::Utc::now(),
-        }))
-        .unwrap();
-        store::misc::upsert_surface(&st, &surface).await.unwrap();
-        let claims: Vec<Claim> = ["first", "second"]
-            .iter()
-            .map(|t| Claim::new(project, *t, ClaimSource::Operator { note: String::new() }, None, vec![]))
-            .collect();
-        for c in &claims {
-            store::claims::upsert(&st, c).await.unwrap();
-        }
-
-        let inbox = Arc::new(t3rnel_power_testing_host::tier0::DbInbox { store: st.clone() });
-        let scope = vec!["http://127.0.0.1:9/*".into()];
-        let gateway = ExecutorDeps::build_project_gateway(st.clone(), inbox.clone(), project, scope, vec![], None, vec![]);
-        let gone = Arc::new(AtomicBool::new(false));
-        let spec = SessionSpec { start_url: surface.base.clone(), ..Default::default() };
-        let page = Box::new(Page { gone: gone.clone() });
-        let handle = GatewayDriverHandle::open(gateway.clone(), &surface, run, AgentRole::Actor, page, spec).await.unwrap();
-        let agent = RuntimeExecutor::new(ExecutorDeps {
-            store: st.clone(),
-            bus: Bus::new(st.clone()),
-            run_id: run,
-            task_id: None,
-            context_id: None,
-            cycle: 1,
-            agent: AgentRole::Actor,
-            drivers: Arc::new(tokio::sync::RwLock::new(HashMap::from([(surface.id, Arc::new(handle))]))),
-            http: GatewayHttpClient::new(gateway.clone(), EnvironmentTag::Local),
-            inbox,
-            project_id: project,
-            gateway: Some(gateway),
-            master_key: None,
-        })
-        .with_default_surface(Some(surface.id))
-        .with_assigned_claims(claims.iter().map(|c| c.id).collect());
-
-        let stored = async |c: &Claim| store::claims::get(&st, c.id).await.unwrap().unwrap().verdict;
-        let verdict_with = async |c: &Claim, verdict: &str, evidence: Value| {
-            let args = json!({"claim_id": c.id, "verdict": verdict, "reason": "seen", "evidence": evidence});
-            agent.execute(names::EMIT_CLAIM_VERDICT, args).await
-        };
-        let verdict = async |c: &Claim, verdict: &str| verdict_with(c, verdict, json!(["E1"])).await;
-        let finding = json!({
-            "title": "The jobs link does nothing", "expected": "the jobs page opens",
-            "actual": "Broken pipe while clicking the link", "repro": ["open the start page", "click Jobs"],
-        });
-
-        // A click the page refused is no lost browser: the work goes on.
-        let opened = agent.execute(names::NAV, json!({"url": "http://127.0.0.1:9/"})).await.unwrap();
-        assert_eq!(opened["evidence"], "E1");
-        agent.execute(names::CLICK, json!({"ref": "e1"})).await.unwrap_err();
-        assert!(!agent.browser_lost());
-
-        // A pass names calls of this task, and its reason is its own.
-        for (evidence, why) in [(json!([]), "NOT VERIFIED"), (json!(["E2"]), "there are 1"), (json!(["x"]), "`x`")] {
-            let refused = verdict_with(&claims[0], "verified", evidence).await.unwrap_err();
-            assert!(refused.contains(why), "{refused}");
-        }
-        assert_eq!(stored(&claims[0]).await, ClaimVerdict::NotYetTested);
-        verdict(&claims[0], "verified").await.unwrap();
-        let passed = store::claims::get(&st, claims[0].id).await.unwrap().unwrap();
-        assert_eq!(passed.covered_by, ["E1 nav http://127.0.0.1:9/"]);
-        let copied = verdict(&claims[1], "verified").await.unwrap_err();
-        assert!(copied.contains("word for word") && copied.contains("first"), "{copied}");
-
-        gone.store(true, Ordering::Relaxed);
-        agent.execute(names::CLICK, json!({"ref": "e1"})).await.unwrap_err();
-        for v in ["untestable", "violated", "verified"] {
-            assert_eq!(verdict(&claims[1], v).await.unwrap_err(), BROWSER_LOST);
-        }
-        assert_eq!(agent.execute(names::EMIT_FINDING, finding.clone()).await.unwrap_err(), BROWSER_LOST);
-        assert_eq!(stored(&claims[0]).await, ClaimVerdict::Verified);
-        assert_eq!(stored(&claims[1]).await, ClaimVerdict::NotYetTested);
-        assert!(store::findings::for_project(&st, project, None).await.unwrap().is_empty());
-        assert_eq!(agent.unfinished_scenarios().await, None, "the agent may stop");
-
-        // The browser answers again: so does the agent's word count again.
-        gone.store(false, Ordering::Relaxed);
-        agent.execute(names::NAV, json!({"url": "http://127.0.0.1:9/"})).await.unwrap();
-        agent.execute(names::EMIT_FINDING, finding).await.unwrap();
-        let mut stored = store::findings::for_project(&st, project, None).await.unwrap();
-        assert_eq!(stored.len(), 1);
-
-        // A scanner that reports a judged finding again changes neither its status nor its severity.
-        let mut judged = stored.remove(0);
-        judged.status = FindingStatus::Confirmed;
-        judged.severity = Severity::Critical;
-        store::findings::upsert(&st, &judged).await.unwrap();
-        let scanned = Finding {
-            id: FindingId::new(),
-            status: FindingStatus::Candidate,
-            severity: Severity::Low,
-            source: "scanner:x".into(),
-            ..judged.clone()
-        };
-        let seen = agent.record_finding(&scanned).await.unwrap();
-        assert_eq!(seen, json!({"finding_id": judged.id, "deduplicated": true, "reopened": false}));
-        let kept = store::findings::get(&st, judged.id).await.unwrap().unwrap();
-        assert_eq!((kept.status, kept.severity), (FindingStatus::Confirmed, Severity::Critical));
-
-        // The tracker test sweeps every finding of this shared database.
-        sqlx::query("DELETE FROM findings WHERE project_id=$1").bind(project).execute(st.pool()).await.unwrap();
-    }
-}
-
-#[cfg(test)]
-mod default_driver_tests {
-    use super::*;
-
-    fn sid() -> SurfaceId {
-        SurfaceId::new()
-    }
-
-    #[test]
-    fn task_surface_wins_when_several_drivers_are_open() {
-        let (a, b) = (sid(), sid());
-        assert_eq!(default_driver(&[a, b], Some(b)), Ok(b));
-    }
-
-    #[test]
-    fn single_open_driver_is_used_without_a_task_surface() {
-        let a = sid();
-        assert_eq!(default_driver(&[a], None), Ok(a));
-    }
-
-    #[test]
-    fn several_drivers_and_no_task_surface_asks_for_one() {
-        let err = default_driver(&[sid(), sid()], None).unwrap_err();
-        assert_eq!(err, "2 drivers open; pass surface id");
-    }
-
-    #[test]
-    fn a_surface_without_a_browser_names_the_tool_that_works() {
-        assert!(default_driver(&[], Some(sid())).unwrap_err().contains("fetch_url"));
-    }
-
-    #[test]
-    fn task_surface_that_is_not_open_falls_back_to_the_only_driver() {
-        let (a, closed) = (sid(), sid());
-        assert_eq!(default_driver(&[a], Some(closed)), Ok(a));
-        assert!(default_driver(&[a, sid()], Some(closed)).is_err());
-    }
-
-    #[test]
-    fn task_surface_reads_the_payload() {
-        let s = sid();
-        assert_eq!(task_surface(&json!({ "surface_id": s.to_string() })), Some(s));
-        assert_eq!(task_surface(&json!({ "surface_id": "nope" })), None);
-        assert_eq!(task_surface(&json!({})), None);
-    }
-
-    #[test]
-    fn synthesize_dom_artefact_emits_structured_html_and_headings() {
-        use t3rnel_power_testing_gateway::{Element, Snapshot};
-        let snap = Snapshot {
-            url: "https://example.test/provider".into(),
-            title: "Provider Dashboard".into(),
-            text_digest: "Welcome back Privacy Terms".into(),
-            elements: vec![
-                Element {
-                    reference: "e1".into(),
-                    kind: "button".into(),
-                    role: Some("button".into()),
-                    name: "Save".into(),
-                    value: None,
-                    placeholder: None,
-                    href: None,
-                    selector: None,
-                    state: None,
-                    bounds: None,
-                    enabled: true,
-                    visible: true,
-                },
-                Element {
-                    reference: "e2".into(),
-                    kind: "input".into(),
-                    role: Some("textbox".into()),
-                    name: "Email".into(),
-                    value: None,
-                    placeholder: Some("you@example.com".into()),
-                    href: None,
-                    selector: None,
-                    state: None,
-                    bounds: None,
-                    enabled: true,
-                    visible: true,
-                },
-            ],
-            a11y_tree: Some("main navigation".into()),
-            console_errors: vec![],
-            failed_requests: vec![],
-            build: None,
-        };
-        let (headings, landmarks) = extract_headings_and_landmarks(&snap);
-        assert_eq!(headings, vec!["Provider Dashboard"]);
-        assert!(landmarks.contains(&"main".to_string()));
-
-        let dom = synthesize_dom_artefact(&snap);
-        assert!(dom.contains("<html lang=\"en\">"));
-        assert!(dom.contains("<title>Provider Dashboard</title>"));
-        assert!(dom.contains("<main role=\"main\">"));
-        assert!(dom.contains("<button aria-label=\"Save\">Save</button>"));
-        assert!(dom.contains("aria-label=\"Email\""));
-
-        // With a real heading on the page, the title is not passed off as one.
-        let mut snap = snap;
-        snap.elements.push(Element { kind: "h2".into(), role: Some("heading".into()), name: "Jobs".into(), ..snap.elements[0].clone() });
-        let dom = synthesize_dom_artefact(&snap);
-        assert!(dom.contains("<h2>Jobs</h2>"));
-        assert!(!dom.contains("<h1>Provider Dashboard</h1>"), "{dom}");
-    }
-
-    #[test]
-    fn vault_entry_is_never_taken_as_the_target_url() {
-        assert_eq!(explicit_target(&json!({"entry": "persona.customer"})), None);
-        assert_eq!(
-            explicit_target(&json!({"entry": "persona.customer", "url": "https://t.example/login"})).as_deref(),
-            Some("https://t.example/login")
-        );
-        assert_eq!(explicit_target(&json!({"target": "https://t.example/"})).as_deref(), Some("https://t.example/"));
     }
 }

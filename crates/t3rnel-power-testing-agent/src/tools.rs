@@ -61,7 +61,14 @@ pub fn specs_for(names: &[&str]) -> Vec<ToolSpec> {
 }
 
 fn spec_for(name: &str) -> Option<ToolSpec> {
-    let (description, parameters) = match name {
+    let (description, parameters) =
+        surface_tool(name).or_else(|| record_tool(name)).or_else(|| work_tool(name))?;
+    Some(ToolSpec { name: name.to_string(), description: description.to_string(), parameters })
+}
+
+/// Tools that act on a page or a device.
+fn surface_tool(name: &str) -> Option<(&'static str, Value)> {
+    Some(match name {
         names::NAV => ("Navigate to a URL or Android package/activity.", obj(json!({"url": s("target URL or package")}), &["url"])),
         names::SNAPSHOT => ("Capture current page or device UI hierarchy and interactive elements.", obj(json!({}), &[])),
         names::CLICK => ("Click/tap an element by snapshot ref or visible text.", obj(json!({
@@ -109,6 +116,13 @@ fn spec_for(name: &str) -> Option<ToolSpec> {
         names::VAULT_LOGIN => ("Sign in as a persona from a stored vault entry. First open the sign-in page and clear any consent wall or cookie banner; the engine then fills the form and submits it without showing you the credentials. The result says ok=true only when the page left the sign-in form; otherwise read `reason` and `page_message`, fix the step it names, and try again.", obj(json!({
             "entry": s("vault secret name, e.g. persona.customer")
         }), &["entry"])),
+        _ => return None,
+    })
+}
+
+/// Tools that read and write what is known: observations, findings, claims, journeys.
+fn record_tool(name: &str) -> Option<(&'static str, Value)> {
+    Some(match name {
         names::GET_OBSERVATION => ("Fetch a stored observation by id.", obj(json!({
             "id": s("observation id")
         }), &["id"])),
@@ -160,6 +174,13 @@ fn spec_for(name: &str) -> Option<ToolSpec> {
         names::GET_JOURNEY => ("Fetch a stored journey definition by id.", obj(json!({
             "id": s("journey id")
         }), &["id"])),
+        _ => return None,
+    })
+}
+
+/// Tools for tests, reports, requests, scanners and verdicts.
+fn work_tool(name: &str) -> Option<(&'static str, Value)> {
+    Some(match name {
         names::EMIT_TEST_FILE => ("Emit a permanent regression test file.", obj(json!({
             "path": s("repo-relative path"),
             "content": s("full file content"),
@@ -227,11 +248,6 @@ fn spec_for(name: &str) -> Option<ToolSpec> {
             "covered_by": {"type":"array","items":{"type":"string"}}
         }), &["claim_id", "verdict", "reason"])),
         _ => return None,
-    };
-    Some(ToolSpec {
-        name: name.to_string(),
-        description: description.to_string(),
-        parameters,
     })
 }
 

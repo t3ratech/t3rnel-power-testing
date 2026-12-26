@@ -383,6 +383,15 @@ impl RuntimeExecutor {
         true
     }
 
+    /// The first repository folder set for the project.
+    async fn repo_root(&self) -> Result<Option<String>, String> {
+        Ok(store::projects::get(&self.deps.store, self.deps.project_id)
+            .await
+            .map_err(|e| e.to_string())?
+            .and_then(|p| serde_json::from_value::<store::projects::ProjectConfig>(p.config).ok())
+            .and_then(|cfg| cfg.repo_roots.into_iter().find(|r| !r.trim().is_empty())))
+    }
+
     async fn emit_test_file(&self, args: &Value) -> Result<Value, String> {
         let rel_path_raw =
             opt_any_str(args, &["rel_path", "path"]).ok_or_else(|| "rel_path required".to_string())?;
@@ -412,12 +421,7 @@ impl RuntimeExecutor {
             ));
         }
 
-        let project_repo_root: Option<String> =
-            store::projects::get(&self.deps.store, self.deps.project_id)
-                .await
-                .map_err(|e| e.to_string())?
-                .and_then(|p| serde_json::from_value::<store::projects::ProjectConfig>(p.config).ok())
-                .and_then(|cfg| cfg.repo_roots.into_iter().find(|r| !r.trim().is_empty()));
+        let project_repo_root = self.repo_root().await?;
 
         let artefact = self
             .deps

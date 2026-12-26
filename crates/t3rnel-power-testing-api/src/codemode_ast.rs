@@ -571,6 +571,35 @@ impl Parser {
         None
     }
 
+    fn parse_object(&mut self) -> Result<Expr, String> {
+        self.pos += 1;
+        let mut items = Vec::new();
+        while !self.eat_sym("}") {
+            if self.eat_sym("...") {
+                items.push(ObjItem::Spread(self.parse_expr()?));
+            } else {
+                let key = match self.toks.get(self.pos).cloned() {
+                    Some(Tok::Ident(k)) | Some(Tok::Str(k)) => {
+                        self.pos += 1;
+                        k
+                    }
+                    _ => return Err("expected object property key".into()),
+                };
+                let val = if self.eat_sym(":") {
+                    self.parse_expr()?
+                } else {
+                    Expr::Var(key.clone())
+                };
+                items.push(ObjItem::Kv(key, val));
+            }
+            if !self.eat_sym(",") {
+                self.expect_sym("}")?;
+                break;
+            }
+        }
+        Ok(Expr::Obj(items))
+    }
+
     fn parse_primary(&mut self) -> Result<Expr, String> {
         if let Some(params) = self.try_arrow_params() {
             let body = if self.at_sym("{") {
@@ -643,34 +672,7 @@ impl Parser {
                 }
                 Ok(Expr::Arr(items))
             }
-            Some(Tok::Sym("{")) => {
-                self.pos += 1;
-                let mut items = Vec::new();
-                while !self.eat_sym("}") {
-                    if self.eat_sym("...") {
-                        items.push(ObjItem::Spread(self.parse_expr()?));
-                    } else {
-                        let key = match self.toks.get(self.pos).cloned() {
-                            Some(Tok::Ident(k)) | Some(Tok::Str(k)) => {
-                                self.pos += 1;
-                                k
-                            }
-                            _ => return Err("expected object property key".into()),
-                        };
-                        let val = if self.eat_sym(":") {
-                            self.parse_expr()?
-                        } else {
-                            Expr::Var(key.clone())
-                        };
-                        items.push(ObjItem::Kv(key, val));
-                    }
-                    if !self.eat_sym(",") {
-                        self.expect_sym("}")?;
-                        break;
-                    }
-                }
-                Ok(Expr::Obj(items))
-            }
+            Some(Tok::Sym("{")) => self.parse_object(),
             _ => Err("unexpected token in script".into()),
         }
     }

@@ -43,9 +43,9 @@ jobs:
           if grep -rn 'set_var' crates/ bins/ --exclude-dir=tests | grep -v '#\[cfg(test)\]'; then
             echo "Found non-test set_var usage"; exit 1
           fi
-      - name: Check for long files or functions in API, agent, and CLI
+      - name: Check for long files in API, agent, and CLI (clippy checks the functions)
         run: |
-          for f in crates/t3rnel-power-testing-api/src/*.rs crates/t3rnel-power-testing-agent/src/*.rs bins/t3pt/src/*.rs; do
+          for f in $(git ls-files 'crates/t3rnel-power-testing-api/src/*.rs' 'crates/t3rnel-power-testing-agent/src/*.rs' 'bins/t3pt/src/*.rs'); do
             lines=$(wc -l < "$f")
             if [ "$lines" -gt 800 ]; then
               echo "File exceeds 800 lines: $f ($lines lines)"; exit 1
