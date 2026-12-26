@@ -18,7 +18,7 @@ Linux (x86-64 or ARM), with PostgreSQL 16 or newer:
 curl -fsSL https://raw.githubusercontent.com/t3ratech/t3rnel-power-testing/main/scripts/install.sh | bash
 ```
 
-The installer checks the SHA-512 of the download, and its [minisign](https://jedisct1.github.io/minisign/) signature when `minisign` is installed. It then prints what to set before the first start. `.deb` and `.rpm` packages are on the [releases page](https://github.com/t3ratech/t3rnel-power-testing/releases). On other systems, use the container image or build from source.
+The installer checks the SHA-512 of the download and its signature, with [minisign](https://jedisct1.github.io/minisign/) or OpenSSL 3. It then prints what to set before the first start. `.deb` and `.rpm` packages are on the [releases page](https://github.com/t3ratech/t3rnel-power-testing/releases). On other systems, use the container image or build from source.
 
 | With | How |
 |---|---|

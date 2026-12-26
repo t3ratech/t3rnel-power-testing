@@ -98,6 +98,42 @@ if bash "$ROOT_DIR/scripts/install.sh" --no-service --prefix "$TMP/prefix1d"; th
 echo good > "$REL/download/v${VER}/$PKG.minisig"
 echo "PASS: forged and missing signatures refused"
 
+# 1e. Without minisign, OpenSSL makes the same check on a real signature, and without both nothing is installed
+KEYS="$TMP/keys"; mkdir -p "$KEYS" "$TMP/plain-bin" "$TMP/bare-bin"
+cp "$MOCK_BIN/curl" "$TMP/plain-bin/"; cp "$MOCK_BIN/curl" "$TMP/bare-bin/"
+for tool in bash uname tr sed awk head tail grep mktemp rm sha512sum sha256sum tar gzip find mkdir install cp cat base64 wc cmp dirname; do
+  ln -s "$(PATH=/usr/bin:/bin command -v "$tool")" "$TMP/bare-bin/$tool"
+done
+ln -s "$TMP"/bare-bin/* "$TMP/plain-bin/" 2>/dev/null || true
+ln -s "$(PATH=/usr/bin:/bin command -v openssl)" "$TMP/plain-bin/openssl"
+openssl genpkey -algorithm ed25519 -out "$KEYS/key.pem"
+raw_key() { openssl pkey -in "$KEYS/key.pem" -pubout -outform DER | tail -c 32; }
+PUBKEY="$({ printf 'Ed12345678'; raw_key; } | base64 -w0)"
+SIG="$REL/download/v${VER}/$PKG.minisig"
+sign() { # sign <ED|Ed> <key number> <file to sign>
+  local what="$3"
+  if [[ "$1" == ED ]]; then openssl dgst -blake2b512 -binary "$3" > "$KEYS/hash"; what="$KEYS/hash"; fi
+  openssl pkeyutl -sign -inkey "$KEYS/key.pem" -rawin -in "$what" -out "$KEYS/sig"
+  { echo "untrusted comment: test"; { printf '%s%s' "$1" "$2"; cat "$KEYS/sig"; } | base64 -w0; echo; } > "$SIG"
+}
+try() { PATH="$1" T3PT_MINISIGN_PUBKEY="$PUBKEY" bash "$ROOT_DIR/scripts/install.sh" --no-service --prefix "$TMP/prefix1e"; }
+for kind in ED Ed; do
+  sign "$kind" 12345678 "$REL/download/v${VER}/$PKG"
+  try "$TMP/plain-bin" >/dev/null || { echo "FAIL: a good $kind signature was refused"; exit 1; }
+  [[ -x "$TMP/prefix1e/bin/t3pt" ]] || { echo "FAIL: not installed"; exit 1; }
+  rm -r "$TMP/prefix1e"
+  sign "$kind" 87654321 "$REL/download/v${VER}/$PKG"
+  if try "$TMP/plain-bin" 2>/dev/null; then echo "FAIL: a signature by another key number was accepted"; exit 1; fi
+  sign "$kind" 12345678 "$ROOT_DIR/README.md"
+  if try "$TMP/plain-bin" 2>/dev/null; then echo "FAIL: a signature of another file was accepted"; exit 1; fi
+done
+sign ED 12345678 "$REL/download/v${VER}/$PKG"
+if try "$TMP/bare-bin" 2>"$TMP/said"; then echo "FAIL: installed without checking the signature"; exit 1; fi
+grep -q 'install minisign or OpenSSL 3' "$TMP/said" || { cat "$TMP/said"; echo "FAIL: it does not say what is missing"; exit 1; }
+[[ ! -e "$TMP/prefix1e/bin/t3pt" ]] || { echo "FAIL: installed despite the signature"; exit 1; }
+echo good > "$SIG"
+echo "PASS: the signature is always checked, with minisign or with OpenSSL"
+
 # 2. Wrong checksum fails
 echo "deadbeef  $PKG" > "$REL/download/v${VER}/t3pt-${VER}-${TARGET}.sha512"
 PREFIX2="$TMP/prefix2"
