@@ -12,7 +12,7 @@ on:
       targets:
         description: "Comma-separated cargo targets to build"
         required: false
-        default: "x86_64-unknown-linux-gnu,aarch64-unknown-linux-gnu,aarch64-apple-darwin"
+        default: "x86_64-unknown-linux-gnu,aarch64-unknown-linux-gnu"
 
 # Least-privilege default; jobs request only what they need.
 permissions: {}
@@ -75,15 +75,12 @@ jobs:
           - target: aarch64-unknown-linux-gnu
             os: ubuntu-22.04-arm
             artifact: tar.gz
-          - target: aarch64-apple-darwin
-            os: macos-latest
-            artifact: tar.gz
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Select targets
         id: sel
         env:
-          WANT_TARGETS: ${{ github.event.inputs.targets || 'x86_64-unknown-linux-gnu,aarch64-unknown-linux-gnu,aarch64-apple-darwin' }}
+          WANT_TARGETS: ${{ github.event.inputs.targets || 'x86_64-unknown-linux-gnu,aarch64-unknown-linux-gnu' }}
           CUR_TARGET: ${{ matrix.target }}
         run: |
           if echo ",$WANT_TARGETS," | grep -q ",$CUR_TARGET,"; then
@@ -126,7 +123,7 @@ jobs:
             echo "MINISIGN_SECRET_KEY is not set: nothing is released unsigned" >&2
             exit 1
           fi
-          if [ "$RUNNER_OS" = macOS ]; then brew install minisign; else sudo apt-get update -qq && sudo apt-get install -y -qq minisign; fi
+          sudo apt-get update -qq && sudo apt-get install -y -qq minisign
           key="$(mktemp)"; trap 'rm -f "$key"' EXIT
           printf '%s\n' "$MINISIGN_SECRET_KEY" > "$key"
           printf '%s\n' "${MINISIGN_PASSWORD:-}" | minisign -Sm "${STAGE}.tar.gz" -s "$key"
