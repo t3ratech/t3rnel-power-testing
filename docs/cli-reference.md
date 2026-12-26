@@ -30,6 +30,8 @@ Configuration loads once at startup in order of increasing precedence:
 - `t3pt schedule list|create|pause|resume|delete`
 - `t3pt findings list|get|set|waive`
 - `t3pt claims list|get|verdict`
+- `t3pt pack install <file.json>|list|remove <name>`: knowledge packs from the marketplace. An installed pack is in
+  `~/.t3pt/knowledge/<name>` and every run uses it.
 - `t3pt prompt list|active|propose|approve|reject`
 - `t3pt eval bugzoo --mode clean|defective`
 - `t3pt report <run_id> --format json|md|html|sarif|junit`

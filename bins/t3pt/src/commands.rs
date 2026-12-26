@@ -71,6 +71,7 @@ impl Client {
 
 pub(crate) async fn dispatch(c: &Client, cmd: Cmd) -> Result<Value> {
     match cmd {
+        Cmd::Pack { cmd } => crate::pack::dispatch(&t3rnel_power_testing_core::resolve_home_dir(), cmd),
         Cmd::Health => c.get("/api/v1/health").await,
         Cmd::Probes => c.get("/api/v1/system/probes").await,
         Cmd::Doctor => c.get("/api/v1/system/doctor").await,

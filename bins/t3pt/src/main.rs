@@ -2,6 +2,7 @@
 
 mod commands;
 mod extra_commands;
+mod pack;
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
@@ -146,6 +147,11 @@ pub(crate) enum Cmd {
     Connectors {
         #[command(subcommand)]
         cmd: ConnectorsCmd,
+    },
+    /// Knowledge packs from the marketplace (`t3pt pack install|list|remove`).
+    Pack {
+        #[command(subcommand)]
+        cmd: pack::PackCmd,
     },
 }
 
