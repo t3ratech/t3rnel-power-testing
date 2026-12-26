@@ -198,8 +198,11 @@ jobs:
             *.rpm
             *-packages.sha512
 
+  editors:
+    uses: ./.github/workflows/editors.yml
+
   release:
-    needs: [verify, build, packages]
+    needs: [verify, build, packages, editors]
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:

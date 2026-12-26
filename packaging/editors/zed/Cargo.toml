@@ -1,0 +1,16 @@
+[package]
+name = "t3rnel-power-testing-zed"
+version = "0.1.6"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+zed_extension_api = "0.7.0"
+
+# Zed builds it for WebAssembly by itself, so it is no part of the engine's workspace.
+[workspace]

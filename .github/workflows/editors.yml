@@ -1,0 +1,73 @@
+name: editors
+
+# The extensions for VS Code, JetBrains IDEs and Zed: built, tested against a running engine, and kept as dist-editors.
+on:
+  pull_request:
+    paths: ["packaging/editors/**", ".github/workflows/editors.yml"]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  editors:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: t3pt
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    env:
+      T3PT_API: http://127.0.0.1:8080
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Start the released engine with one finding in it
+        env:
+          DATABASE_URL: postgres://postgres:test@127.0.0.1:5432/t3pt
+          T3PT_VAULT_MASTER_KEY: a-key-for-this-test-run-only
+          T3PT_LOCAL_ONLY: "1"
+          T3PT_BIND: 127.0.0.1:8080
+        run: |
+          bash scripts/install.sh
+          nohup "$HOME/.local/bin/t3pt-server" > server.log 2>&1 &
+          for _ in $(seq 60); do curl -fsS "$T3PT_API/api/v1/health" && break; sleep 1; done
+          packaging/editors/seed.sh || { cat server.log; exit 1; }
+
+      - name: VS Code extension
+        working-directory: packaging/editors/vscode
+        run: |
+          npm test
+          npm install --no-save --ignore-scripts @vscode/vsce@3.6.2 @vscode/test-electron@2.5.2
+          xvfb-run -a node test/editor/run.js
+          npx vsce package --no-dependencies --out ../../../
+      - name: JetBrains plugin
+        working-directory: packaging/editors/jetbrains
+        env:
+          JAVA_HOME: ""
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          gradle --no-daemon test buildPlugin verifyPluginProjectConfiguration
+          V=$(sed -n 's/^version = "\(.*\)"/\1/p' build.gradle.kts)
+          cp build/distributions/*.zip "../../../t3rnel-power-testing-jetbrains-$V.zip"
+          unzip -l "../../../t3rnel-power-testing-jetbrains-$V.zip"
+          grep -l 'tests="3" skipped="0"' build/test-results/test/*.xml
+      - name: Zed extension
+        working-directory: packaging/editors/zed
+        run: |
+          rustup target add wasm32-wasip2
+          cargo build --release --target wasm32-wasip2
+          # The archive must unpack to the folder the extension looks in.
+          V=$(sed -n 's/^version = "\(.*\)"/\1/p' extension.toml | head -1)
+          test "$V" = "$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dist-editors
+          path: |
+            *.vsix
+            t3rnel-power-testing-jetbrains-*.zip

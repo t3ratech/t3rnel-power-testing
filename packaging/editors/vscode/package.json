@@ -1,0 +1,49 @@
+{
+  "name": "t3rnel-power-testing",
+  "displayName": "T3rnel Power Testing",
+  "description": "See the test runs and findings of your T3rnel Power Testing engine beside your code.",
+  "version": "0.1.6",
+  "publisher": "t3ratech",
+  "license": "Apache-2.0",
+  "icon": "icon.png",
+  "repository": { "type": "git", "url": "https://github.com/t3ratech/t3rnel-power-testing.git", "directory": "packaging/editors/vscode" },
+  "homepage": "https://power-testing.t3ratech.co.zw",
+  "bugs": "https://github.com/t3ratech/t3rnel-power-testing/issues",
+  "categories": ["Testing"],
+  "keywords": ["testing", "qa", "security", "findings", "agents"],
+  "engines": { "vscode": "^1.85.0" },
+  "main": "./extension.js",
+  "files": ["extension.js", "engine.js", "icon.png", "icon.svg", "README.md", "LICENSE"],
+  "activationEvents": [],
+  "capabilities": { "untrustedWorkspaces": { "supported": true } },
+  "contributes": {
+    "viewsContainers": { "activitybar": [{ "id": "t3pt", "title": "Power Testing", "icon": "icon.svg" }] },
+    "views": { "t3pt": [{ "id": "t3pt.runs", "name": "Runs and findings" }] },
+    "viewsWelcome": [
+      { "view": "t3pt.runs", "when": "t3pt.state == offline", "contents": "The engine does not answer.\n\nStart it with `t3pt-server`, or set its address.\n[Try again](command:t3pt.refresh)\n[Set the address](command:t3pt.openSettings)\n[Install the engine](https://power-testing.t3ratech.co.zw)" },
+      { "view": "t3pt.runs", "when": "t3pt.state == refused", "contents": "The engine asks for a token.\n[Enter the token](command:t3pt.setToken)" },
+      { "view": "t3pt.runs", "when": "t3pt.state == empty", "contents": "This engine has no project yet.\n[Open the console](command:t3pt.openConsole)" }
+    ],
+    "commands": [
+      { "command": "t3pt.refresh", "title": "Refresh", "category": "Power Testing", "icon": "$(refresh)" },
+      { "command": "t3pt.openConsole", "title": "Open the console", "category": "Power Testing", "icon": "$(link-external)" },
+      { "command": "t3pt.setToken", "title": "Set the engine token", "category": "Power Testing" },
+      { "command": "t3pt.openSettings", "title": "Set the engine address", "category": "Power Testing" },
+      { "command": "t3pt.openFinding", "title": "Open finding", "category": "Power Testing" }
+    ],
+    "menus": {
+      "view/title": [
+        { "command": "t3pt.refresh", "when": "view == t3pt.runs", "group": "navigation" },
+        { "command": "t3pt.openConsole", "when": "view == t3pt.runs", "group": "navigation" }
+      ],
+      "commandPalette": [{ "command": "t3pt.openFinding", "when": "false" }]
+    },
+    "configuration": {
+      "title": "T3rnel Power Testing",
+      "properties": {
+        "t3pt.apiUrl": { "type": "string", "default": "http://127.0.0.1:8080", "scope": "machine", "description": "Address of the T3rnel Power Testing engine. Your token is sent only there." }
+      }
+    }
+  },
+  "scripts": { "test": "node --test test/engine.test.js", "package": "vsce package --no-dependencies" }
+}

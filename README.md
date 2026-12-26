@@ -20,6 +20,16 @@ curl -fsSL https://raw.githubusercontent.com/t3ratech/t3rnel-power-testing/main/
 
 The installer checks the SHA-512 of the download, and its [minisign](https://jedisct1.github.io/minisign/) signature when `minisign` is installed. It then prints what to set before the first start. `.deb` and `.rpm` packages are on the [releases page](https://github.com/t3ratech/t3rnel-power-testing/releases). On other systems, build from source.
 
+## See findings in your editor
+
+| Editor | How |
+|---|---|
+| VS Code, Cursor, Windsurf | Download the `.vsix` file from the [releases page](https://github.com/t3ratech/t3rnel-power-testing/releases) and choose **Install from VSIX** |
+| JetBrains IDEs | Download `t3rnel-power-testing-jetbrains` there and choose **Install Plugin from Disk** |
+| Zed | [`packaging/editors/zed`](packaging/editors/zed) gives its agent the engine's tools; choose **Install Dev Extension** |
+
+They read from your own engine and send nothing anywhere else.
+
 ## Use it from an AI assistant
 
 `t3pt-mcp` is an MCP server (stdio). It lets Claude Code, Codex, Cursor, Gemini CLI, VS Code and other MCP clients start test runs and read the findings. It talks to the t3pt server on your own computer, so install and start that first, then add:
