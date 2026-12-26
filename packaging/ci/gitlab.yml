@@ -3,7 +3,7 @@
 power-testing:
   stage: test
   image:
-    name: ghcr.io/t3ratech/t3pt-runner:0.1.7
+    name: ghcr.io/t3ratech/t3pt-runner:0.1.8
     entrypoint: [""]
   id_tokens:
     T3PT_ID_TOKEN:

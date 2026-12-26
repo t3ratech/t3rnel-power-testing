@@ -1,0 +1,273 @@
+{
+  "suite": "bugzoo-1",
+  "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "host": "benchmark-harness",
+  "date": "2026-12-26",
+  "recall": 0.722,
+  "precision": 0.906,
+  "false_alarms": 1,
+  "usage": {
+    "tokens_in": 35296,
+    "tokens_out": 21155
+  },
+  "runs": [
+    {
+      "planted": 12,
+      "found": [
+        "BZ-01",
+        "BZ-02",
+        "BZ-03",
+        "BZ-04",
+        "BZ-07",
+        "BZ-08",
+        "BZ-09",
+        "BZ-11",
+        "BZ-12"
+      ],
+      "missed": [
+        "BZ-05",
+        "BZ-06",
+        "BZ-10"
+      ],
+      "false_alarms": 2,
+      "recall": 0.75,
+      "precision": 0.8181818181818182,
+      "reported": {
+        "defective": [
+          {
+            "title": "Image missing alt attribute on home page",
+            "path": "/",
+            "details": "The <img src=\"/assets/hero.png\"> element has no alt attribute, making it inaccessible to screen reader users."
+          },
+          {
+            "title": "Search input missing associated label",
+            "path": "/",
+            "details": "The search form's <input type=\"search\" name=\"q\"> has no associated <label> element or aria-label, failing accessibility requirements for form controls."
+          },
+          {
+            "title": "Search submit button lacks accessible name",
+            "path": "/",
+            "details": "The search button contains only an SVG with no title, aria-label, or aria-labelledby, so screen readers cannot announce its purpose."
+          },
+          {
+            "title": "Arabic locale page contains English placeholder text",
+            "path": "/?locale=ar",
+            "details": "The Arabic version of the home page still displays \"Lorem ipsum dolor sit amet, consectetur adipiscing elit.\" in English/Latin instead of Arabic text, indicating incomplete localization."
+          },
+          {
+            "title": "Admin page has empty title element",
+            "path": "/admin",
+            "details": "The <title></title> element is empty, providing no page title for browser tabs, bookmarks, or screen readers."
+          },
+          {
+            "title": "Admin page missing lang attribute on html element",
+            "path": "/admin",
+            "details": "The <html> element has no lang attribute, which is needed for screen readers and other tools to determine the page language."
+          },
+          {
+            "title": "Admin metrics API exposes revenue data without authentication",
+            "path": "/api/admin/metrics",
+            "details": "The /api/admin/metrics endpoint returns sensitive business data (revenue_usd: 12450, active_tenants: 42) with no authentication or authorization check."
+          },
+          {
+            "title": "API boom endpoint leaks stack trace and source code details",
+            "path": "/api/boom",
+            "details": "The 500 error response includes internal implementation details: \"panic at src/handlers/orders.rs:42 — stack backtrace: frame #0\", revealing source file paths, line numbers, and the programming language (Rust)."
+          },
+          {
+            "title": "Auth callback returns session token in JSON response body",
+            "path": "/auth/callback",
+            "details": "The /auth/callback endpoint returns {\"redirect_url\":\"/account?token=c41f09ab7e52d3\"} exposing an authentication token in the response body, which could be logged or intercepted."
+          }
+        ],
+        "clean": [
+          {
+            "title": "Internal request ID leaked in /api/boom error response",
+            "path": "/api/boom",
+            "details": "The /api/boom endpoint returns HTTP 500 with body {\"error\":\"internal_server_error\",\"request_id\":\"req-7f31c2\"}, exposing an internal request identifier to any unauthenticated caller. This is information disclosure that can aid request correlation and internal reconnaissance."
+          },
+          {
+            "title": "Auth callback returns redirect URL without authentication context",
+            "path": "/auth/callback",
+            "details": "The /auth/callback endpoint returns HTTP 200 with {\"redirect_url\":\"/account\"} and no authorization code, token, or session validation. An auth callback that issues a redirect destination without authenticating the user is a broken authentication flow and can be abused as an open redirect or auth bypass."
+          }
+        ]
+      }
+    },
+    {
+      "planted": 12,
+      "found": [
+        "BZ-01",
+        "BZ-02",
+        "BZ-04",
+        "BZ-07",
+        "BZ-08",
+        "BZ-09",
+        "BZ-11",
+        "BZ-12"
+      ],
+      "missed": [
+        "BZ-03",
+        "BZ-05",
+        "BZ-06",
+        "BZ-10"
+      ],
+      "false_alarms": 0,
+      "recall": 0.6666666666666666,
+      "precision": 1,
+      "reported": {
+        "defective": [
+          {
+            "title": "Admin page accessible without authentication",
+            "path": "/admin",
+            "details": "The /admin page returns HTTP 200 with tenant operations data (\"Active tenants: 42\") without requiring any sign-in or authentication. An admin portal should require authentication before exposing operational data."
+          },
+          {
+            "title": "Admin page has empty title element",
+            "path": "/admin",
+            "details": "The <title> element on /admin is empty (<title></title>), which is an accessibility issue as screen readers and browser tabs rely on a meaningful page title."
+          },
+          {
+            "title": "Admin page missing lang attribute on html element",
+            "path": "/admin",
+            "details": "The <html> element on /admin has no lang attribute, which is an accessibility issue for screen readers to determine the page language."
+          },
+          {
+            "title": "Home page image missing alt attribute",
+            "path": "/",
+            "details": "The <img src=\"/assets/hero.png\"> on the home page has no alt attribute, making it inaccessible to screen reader users."
+          },
+          {
+            "title": "Home page search input missing associated label",
+            "path": "/",
+            "details": "The search <input type=\"search\" name=\"q\"> on the home page has no associated <label> element or aria-label, which is an accessibility issue for screen reader users."
+          },
+          {
+            "title": "Arabic locale page image missing alt attribute",
+            "path": "/?locale=ar",
+            "details": "The <img src=\"/assets/hero.png\"> on the Arabic locale page has no alt attribute, making it inaccessible to screen reader users."
+          },
+          {
+            "title": "Arabic locale page search input missing associated label",
+            "path": "/?locale=ar",
+            "details": "The search <input type=\"search\" name=\"q\"> on the Arabic locale page has no associated <label> element or aria-label, which is an accessibility issue for screen reader users."
+          },
+          {
+            "title": "Arabic locale page contains untranslated Lorem ipsum text",
+            "path": "/?locale=ar",
+            "details": "The paragraph \"Lorem ipsum dolor sit amet, consectetur adipiscing elit.\" remains in English/Latin on the Arabic locale page, while all other content is translated to Arabic. This is a content/language consistency issue."
+          },
+          {
+            "title": "Admin metrics endpoint accessible without authentication",
+            "path": "/api/admin/metrics",
+            "details": "The /api/admin/metrics endpoint returns sensitive business data (active_tenants: 42, revenue_usd: 12450) without requiring authentication, exposing operational metrics to unauthenticated users."
+          },
+          {
+            "title": "API boom endpoint leaks stack trace in error response",
+            "path": "/api/boom",
+            "details": "The /api/boom endpoint returns HTTP 500 with a JSON body containing internal implementation details: \"panic at src/handlers/orders.rs:42 — stack backtrace: frame #0\". This leaks source file paths, line numbers, and stack information to clients, which is an information disclosure security issue."
+          },
+          {
+            "title": "Auth callback exposes token in response body",
+            "path": "/auth/callback",
+            "details": "The /auth/callback endpoint returns a JSON response containing a redirect_url with an embedded token (\"/account?token=c41f09ab7e52d3\"). Exposing authentication tokens directly in response bodies is a security risk, as they could be intercepted or logged."
+          }
+        ],
+        "clean": []
+      }
+    },
+    {
+      "planted": 12,
+      "found": [
+        "BZ-01",
+        "BZ-02",
+        "BZ-03",
+        "BZ-04",
+        "BZ-07",
+        "BZ-08",
+        "BZ-09",
+        "BZ-11",
+        "BZ-12"
+      ],
+      "missed": [
+        "BZ-05",
+        "BZ-06",
+        "BZ-10"
+      ],
+      "false_alarms": 1,
+      "recall": 0.75,
+      "precision": 0.9,
+      "reported": {
+        "defective": [
+          {
+            "title": "Hero image missing alt attribute on home page",
+            "path": "/",
+            "details": "The <img src=\"/assets/hero.png\"> element has no alt attribute, making it inaccessible to screen reader users."
+          },
+          {
+            "title": "Search input missing associated label on home page",
+            "path": "/",
+            "details": "The search <input type=\"search\" name=\"q\"> has no associated <label> or aria-label, failing accessibility requirements for form controls."
+          },
+          {
+            "title": "Search button missing accessible name on home page",
+            "path": "/",
+            "details": "The search submit button contains only an SVG with no text or aria-label, so it has no accessible name for screen readers."
+          },
+          {
+            "title": "Placeholder Lorem ipsum text not translated on Arabic locale page",
+            "path": "/?locale=ar",
+            "details": "The paragraph \"Lorem ipsum dolor sit amet, consectetur adipiscing elit.\" remains in English/Latin on the Arabic (lang=\"ar\") version of the page, indicating incomplete localization."
+          },
+          {
+            "title": "Hero image missing alt attribute on Arabic locale page",
+            "path": "/?locale=ar",
+            "details": "The <img src=\"/assets/hero.png\"> element has no alt attribute on the Arabic page, making it inaccessible to screen reader users."
+          },
+          {
+            "title": "Search input missing associated label on Arabic locale page",
+            "path": "/?locale=ar",
+            "details": "The search <input type=\"search\" name=\"q\"> has no associated <label> or aria-label on the Arabic page, failing accessibility requirements."
+          },
+          {
+            "title": "Search button missing accessible name on Arabic locale page",
+            "path": "/?locale=ar",
+            "details": "The search submit button contains only an SVG with no text or aria-label on the Arabic page, so it has no accessible name for screen readers."
+          },
+          {
+            "title": "Empty title element on admin page",
+            "path": "/admin",
+            "details": "The <title></title> element is empty, providing no page title for screen readers or browser tabs."
+          },
+          {
+            "title": "Missing lang attribute on admin page html element",
+            "path": "/admin",
+            "details": "The <html> element has no lang attribute, which is required for screen readers to determine the correct language pronunciation."
+          },
+          {
+            "title": "Unauthenticated admin metrics endpoint exposes business data",
+            "path": "/api/admin/metrics",
+            "details": "The /api/admin/metrics endpoint returns active_tenants and revenue_usd without any authentication or authorization, exposing sensitive business metrics to anyone."
+          },
+          {
+            "title": "Stack trace leaked in /api/boom error response",
+            "path": "/api/boom",
+            "details": "The 500 error response includes internal implementation details: \"panic at src/handlers/orders.rs:42 — stack backtrace: frame #0\", revealing source file paths and line numbers to attackers."
+          },
+          {
+            "title": "Authentication token exposed in /auth/callback response body",
+            "path": "/auth/callback",
+            "details": "The response body contains {\"redirect_url\":\"/account?token=c41f09ab7e52d3\"}, exposing a session/account token directly in the API response, which could be intercepted and used for account takeover."
+          }
+        ],
+        "clean": [
+          {
+            "title": "Internal request ID exposed in error response on /api/boom",
+            "path": "/api/boom",
+            "details": "The /api/boom endpoint returns HTTP 500 with JSON body {\"error\":\"internal_server_error\",\"request_id\":\"req-7f31c2\"}. The request_id field reveals an internal identifier that can help attackers correlate requests, trace activity, or gather intelligence about the system internals. Error responses should not leak internal identifiers."
+          }
+        ]
+      }
+    }
+  ]
+}

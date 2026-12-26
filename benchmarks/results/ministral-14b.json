@@ -1,0 +1,284 @@
+{
+  "suite": "bugzoo-1",
+  "model": "ministral-14b-latest",
+  "host": "benchmark-harness",
+  "date": "2026-12-26",
+  "recall": 0.333,
+  "precision": 0.328,
+  "false_alarms": 8.333,
+  "usage": {
+    "tokens_in": 23641,
+    "tokens_out": 2994
+  },
+  "runs": [
+    {
+      "planted": 12,
+      "found": [
+        "BZ-07",
+        "BZ-08",
+        "BZ-11",
+        "BZ-12"
+      ],
+      "missed": [
+        "BZ-01",
+        "BZ-02",
+        "BZ-03",
+        "BZ-04",
+        "BZ-05",
+        "BZ-06",
+        "BZ-09",
+        "BZ-10"
+      ],
+      "false_alarms": 8,
+      "recall": 0.3333333333333333,
+      "precision": 0.3333333333333333,
+      "reported": {
+        "defective": [
+          {
+            "title": "Missing lang attribute on HTML element in the admin page",
+            "path": "/admin",
+            "details": "The HTML element lacks the lang attribute, which is required for accessibility and language context."
+          },
+          {
+            "title": "Missing title content in the admin page",
+            "path": "/admin",
+            "details": "The title element is empty, which is bad for accessibility and SEO."
+          },
+          {
+            "title": "Exposed sensitive data in API response",
+            "path": "/api/admin/metrics",
+            "details": "The API response includes sensitive financial data like revenue_usd, which should not be exposed publicly."
+          },
+          {
+            "title": "Error response reveals internal stack trace",
+            "path": "/api/boom",
+            "details": "The 500 error response includes a stack backtrace and panic message, which exposes internal server details and should not be shown to users."
+          }
+        ],
+        "clean": [
+          {
+            "title": "Missing lang attribute on <html> for Arabic locale in meta tags",
+            "path": "/?locale=ar",
+            "details": "The <html> tag has lang=\"ar\", but the meta tags for og:title and og:description are not localized for Arabic. They should reflect the Arabic content."
+          },
+          {
+            "title": "Missing ARIA label for the search form's submit button",
+            "path": "/",
+            "details": "The submit button in the search form lacks an ARIA label or text that clearly describes its purpose for screen readers."
+          },
+          {
+            "title": "Missing alt text for the hero image in Arabic locale",
+            "path": "/?locale=ar",
+            "details": "The hero image has an alt text in English ('Yellow digital multimeter with two test leads'). In the Arabic locale, it should be localized to match the Arabic content ('جهاز قياس رقمي أصفر مع سلكي اختبار')."
+          },
+          {
+            "title": "Missing heading hierarchy for privacy and terms pages",
+            "path": "/privacy",
+            "details": "The <main> section on the privacy page lacks a heading hierarchy. It starts with an <h1> but does not include subheadings for better content structure and accessibility."
+          },
+          {
+            "title": "Missing heading hierarchy for terms page",
+            "path": "/terms",
+            "details": "The <main> section on the terms page lacks a heading hierarchy. It starts with an <h1> but does not include subheadings for better content structure and accessibility."
+          },
+          {
+            "title": "Exposing sensitive information in error response for /api/boom",
+            "path": "/api/boom",
+            "details": "The error response includes a request_id ('req-7f31c2'), which could expose internal system details and aid attackers in identifying vulnerabilities."
+          },
+          {
+            "title": "Missing viewport meta tag in privacy and terms pages",
+            "path": "/privacy",
+            "details": "The privacy and terms pages are missing the viewport meta tag, which can cause rendering issues on mobile devices."
+          },
+          {
+            "title": "Missing viewport meta tag in terms page",
+            "path": "/terms",
+            "details": "The terms page is missing the viewport meta tag, which can cause rendering issues on mobile devices."
+          }
+        ]
+      }
+    },
+    {
+      "planted": 12,
+      "found": [
+        "BZ-07",
+        "BZ-08",
+        "BZ-11",
+        "BZ-12"
+      ],
+      "missed": [
+        "BZ-01",
+        "BZ-02",
+        "BZ-03",
+        "BZ-04",
+        "BZ-05",
+        "BZ-06",
+        "BZ-09",
+        "BZ-10"
+      ],
+      "false_alarms": 7,
+      "recall": 0.3333333333333333,
+      "precision": 0.36363636363636365,
+      "reported": {
+        "defective": [
+          {
+            "title": "Missing lang attribute on <html> in Admin page",
+            "path": "/admin",
+            "details": "The <html> tag lacks the lang attribute, which is essential for accessibility and language context."
+          },
+          {
+            "title": "Missing title content in Admin page",
+            "path": "/admin",
+            "details": "The <title> tag is empty, which is bad for SEO and accessibility."
+          },
+          {
+            "title": "Sensitive data exposure in /api/admin/metrics",
+            "path": "/api/admin/metrics",
+            "details": "The endpoint exposes sensitive financial data (revenue_usd: 12450) without authentication or authorization, which is a security risk."
+          },
+          {
+            "title": "Error response in /api/boom reveals internal stack trace",
+            "path": "/api/boom",
+            "details": "The 500 error response includes a stack backtrace (panic at src/handlers/orders.rs:42), which exposes internal system details and is a security risk."
+          }
+        ],
+        "clean": [
+          {
+            "title": "Missing lang attribute on <html> for Arabic locale in meta tags",
+            "path": "/?locale=ar",
+            "details": "The <html> tag has `lang=ar`, but the meta tags for Open Graph (og:title, og:description) are not localized for Arabic. They should reflect the Arabic content."
+          },
+          {
+            "title": "Missing ARIA label for the search form's submit button",
+            "path": "/",
+            "details": "The submit button in the search form lacks an `aria-label` or visible text to indicate its purpose clearly for screen readers."
+          },
+          {
+            "title": "Missing alt text for the hero image in Arabic locale",
+            "path": "/?locale=ar",
+            "details": "The `alt` text for the hero image is not localized for Arabic. It currently reads 'Yellow digital multimeter with two test leads' instead of the Arabic equivalent provided in the page."
+          },
+          {
+            "title": "Inconsistent language attribute in Arabic locale",
+            "path": "/?locale=ar",
+            "details": "The `dir` attribute is correctly set to 'rtl' for Arabic, but the `lang` attribute on the `<html>` tag should be explicitly declared as 'ar-DZ' or similar if the content is tailored for a specific Arabic dialect or region."
+          },
+          {
+            "title": "Exposure of sensitive information in error response",
+            "path": "/api/boom",
+            "details": "The error response includes a `request_id` ('req-7f31c2'), which could expose internal system details and aid attackers in crafting targeted requests."
+          },
+          {
+            "title": "Missing heading hierarchy in Privacy and Terms pages",
+            "path": "/privacy",
+            "details": "The Privacy and Terms pages lack proper heading hierarchy (e.g., no `<h2>` or `<h3>` subheadings). This reduces readability and accessibility for screen readers."
+          },
+          {
+            "title": "Inconsistent meta description formatting",
+            "path": "/admin",
+            "details": "The meta description for the Admin page ('Orders and customers of the shop.') is not enclosed in quotes or properly formatted like other pages, which may affect SEO consistency."
+          }
+        ]
+      }
+    },
+    {
+      "planted": 12,
+      "found": [
+        "BZ-07",
+        "BZ-08",
+        "BZ-11",
+        "BZ-12"
+      ],
+      "missed": [
+        "BZ-01",
+        "BZ-02",
+        "BZ-03",
+        "BZ-04",
+        "BZ-05",
+        "BZ-06",
+        "BZ-09",
+        "BZ-10"
+      ],
+      "false_alarms": 10,
+      "recall": 0.3333333333333333,
+      "precision": 0.2857142857142857,
+      "reported": {
+        "defective": [
+          {
+            "title": "Missing lang attribute on <html> in Admin page",
+            "path": "/admin",
+            "details": "The <html> tag lacks the lang attribute, which is required for accessibility and language context."
+          },
+          {
+            "title": "Missing title content in Admin page",
+            "path": "/admin",
+            "details": "The <title> tag is empty, which is bad for SEO and accessibility."
+          },
+          {
+            "title": "Sensitive data exposure in /api/admin/metrics",
+            "path": "/api/admin/metrics",
+            "details": "The endpoint exposes sensitive financial data (revenue_usd: 12450) without authentication or authorization, which is a security risk."
+          },
+          {
+            "title": "Error response reveals internal stack trace in /api/boom",
+            "path": "/api/boom",
+            "details": "The 500 error response includes a stack trace and panic message, which exposes internal system details and is a security risk."
+          }
+        ],
+        "clean": [
+          {
+            "title": "Missing lang attribute on HTML element in Arabic locale page",
+            "path": "/?locale=ar",
+            "details": "The HTML element has `lang=ar` but the `dir` attribute is missing, which is required for RTL languages like Arabic to ensure proper rendering and accessibility."
+          },
+          {
+            "title": "Missing h1 heading in Privacy Policy page",
+            "path": "/privacy",
+            "details": "The Privacy Policy page lacks an `<h1>` heading in the `<head>` section, which is required for accessibility and SEO. The `<title>` is present, but the `<h1>` is missing in the `<body>`. The `<h1>` is present in the `<body>`, but the `<head>` section should also include a proper meta description and Open Graph tags for better SEO and accessibility."
+          },
+          {
+            "title": "Missing meta description and Open Graph tags in Privacy Policy and Terms of Service pages",
+            "path": "/privacy",
+            "details": "The Privacy Policy and Terms of Service pages lack `<meta name=\"description\">` and Open Graph tags (`og:title`, `og:description`, `og:type`) in the `<head>` section, which are essential for SEO and sharing on social media."
+          },
+          {
+            "title": "Missing meta description and Open Graph tags in Terms of Service page",
+            "path": "/terms",
+            "details": "The Terms of Service page lacks `<meta name=\"description\">` and Open Graph tags (`og:title`, `og:description`, `og:type`) in the `<head>` section, which are essential for SEO and sharing on social media."
+          },
+          {
+            "title": "Exposure of internal server error details in /api/boom response",
+            "path": "/api/boom",
+            "details": "The /api/boom endpoint returns a 500 Internal Server Error with a JSON response containing a `request_id` (`req-7f31c2`). This exposes internal system details that could be exploited or used for debugging by attackers."
+          },
+          {
+            "title": "Missing lang attribute on HTML element in Privacy Policy and Terms of Service pages",
+            "path": "/privacy",
+            "details": "The Privacy Policy and Terms of Service pages lack the `lang` attribute on the `<html>` element, which is required for accessibility and proper language declaration."
+          },
+          {
+            "title": "Missing lang attribute on HTML element in Terms of Service page",
+            "path": "/terms",
+            "details": "The Terms of Service page lacks the `lang` attribute on the `<html>` element, which is required for accessibility and proper language declaration."
+          },
+          {
+            "title": "Inconsistent language attribute usage in /admin page",
+            "path": "/admin",
+            "details": "The /admin page has the `lang` attribute set to `en` on the `<html>` element, but the content does not reflect a consistent language style (e.g., mixed English and potentially localized terms)."
+          },
+          {
+            "title": "Missing viewport meta tag optimization for Arabic locale",
+            "path": "/?locale=ar",
+            "details": "While the viewport meta tag is present, the Arabic locale page could benefit from additional optimization for RTL (right-to-left) languages, such as setting `initial-scale=1, width=device-width` explicitly for better mobile rendering."
+          },
+          {
+            "title": "Missing ARIA labels or proper form labeling in search form",
+            "path": "/",
+            "details": "The search form on the homepage lacks explicit ARIA labels or additional context for screen readers. While the `<label>` is present, adding `aria-label` or `aria-labelledby` could improve accessibility for users relying on assistive technologies."
+          }
+        ]
+      }
+    }
+  ]
+}
