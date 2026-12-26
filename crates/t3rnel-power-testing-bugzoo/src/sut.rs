@@ -200,7 +200,7 @@ fn policy_page(title: &str, text: &str) -> Response {
     let html = format!(
         r#"<!doctype html>
 <html lang="en">
-  <head><meta charset="utf-8" /><title>{title} - Field Tools</title></head>
+  <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="description" content="{title} of the Field Tools shop." /><title>{title} - Field Tools</title></head>
   <body><main><h1>{title}</h1><p>{text}</p><a href="/">Home</a></main></body>
 </html>"#
     );
@@ -283,6 +283,7 @@ async fn home_page(
 <html lang="{lang}"{dir}>
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="{about}" />
     <meta property="og:title" content="{shop}" />
     <meta property="og:description" content="{about}" />
@@ -314,6 +315,7 @@ async fn admin_portal(State(st): State<BugZooState>) -> Response {
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Orders and customers of the shop." />
     <meta property="og:title" content="Field Tools Admin" />
     <meta property="og:description" content="Operations portal" />
@@ -332,6 +334,7 @@ async fn admin_portal(State(st): State<BugZooState>) -> Response {
 <html>
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Orders and customers of the shop." />
     <meta property="og:title" content="Field Tools Admin" />
     <meta property="og:description" content="Operations portal" />
