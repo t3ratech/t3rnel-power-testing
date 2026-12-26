@@ -419,7 +419,7 @@ async fn mcp_rpc(Json(req): Json<serde_json::Value>) -> Json<serde_json::Value> 
     Json(serde_json::json!({ "jsonrpc": "2.0", "id": id, "result": result }))
 }
 
-async fn flutter_consumer_page(State(st): State<BugZooState>) -> Response {
+async fn flutter_consumer_page() -> Response {
     let html = r##"<!doctype html>
 <html lang="en">
   <head><meta charset="utf-8" /><title>Service Market — Consumer</title></head>
@@ -437,7 +437,7 @@ async fn flutter_consumer_page(State(st): State<BugZooState>) -> Response {
     Html(html).into_response()
 }
 
-async fn flutter_provider_page(State(st): State<BugZooState>) -> Response {
+async fn flutter_provider_page() -> Response {
     let html = r##"<!doctype html>
 <html lang="en">
   <head><meta charset="utf-8" /><title>Service Market — Provider</title></head>
@@ -454,7 +454,7 @@ async fn flutter_provider_page(State(st): State<BugZooState>) -> Response {
     Html(html).into_response()
 }
 
-async fn flutter_admin_page(State(st): State<BugZooState>) -> Response {
+async fn flutter_admin_page() -> Response {
     let html = r##"<!doctype html>
 <html lang="en">
   <head><meta charset="utf-8" /><title>Service Market — Admin Ops</title></head>
