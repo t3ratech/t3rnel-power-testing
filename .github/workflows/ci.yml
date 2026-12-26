@@ -136,6 +136,8 @@ jobs:
         run: shellcheck scripts/*.sh packaging/*.sh tests/*.sh
       - name: Test install.sh
         run: bash tests/install_sh_test.sh
+      - name: Every called workflow gets the permissions it asks for
+        run: python3 tests/called_workflows_test.py
 
   dco:
     if: github.event_name == 'pull_request'

@@ -199,6 +199,8 @@ jobs:
             *-packages.sha512
 
   editors:
+    permissions:
+      contents: read
     uses: ./.github/workflows/editors.yml
 
   release:
