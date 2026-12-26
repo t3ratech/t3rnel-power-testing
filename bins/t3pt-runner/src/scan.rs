@@ -115,7 +115,7 @@ pub async fn scan(dir: &Path, repository: &str, commit: &str) -> Result<Report> 
             Severity::Low => &mut summary.findings.low,
         } += 1;
     }
-    findings.sort_by(|a, b| b.severity.cmp(&a.severity));
+    findings.sort_by_key(|f| std::cmp::Reverse(f.severity));
     Ok(Report { repository: repository.into(), commit: commit.into(), summary, findings, left_out: 0, error: None })
 }
 
