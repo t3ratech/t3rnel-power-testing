@@ -280,7 +280,7 @@ pub fn sweep_orphaned_profiles_now() -> usize {
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
             if profile_owner_pid(&name).is_some_and(|pid| !alive(pid)) {
-                kill_browsers_using_profile(&entry.path().to_string_lossy());
+                stop_browsers_using_profile(&entry.path().to_string_lossy(), BROWSER_CLOSE_LIMIT);
             }
         }
     }
@@ -312,19 +312,38 @@ pub fn browser_pids_for_profile(proc_root: &std::path::Path, profile: &str) -> V
         .collect()
 }
 
-/// Sends SIGTERM to every browser using `profile`; returns how many there were.
-fn kill_browsers_using_profile(profile: &str) -> usize {
+/// How long a browser may take to close by itself before it is ended by force.
+const BROWSER_CLOSE_LIMIT: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Asks every browser using `profile` to close, and ends the ones that have not after
+/// `limit`: a browser that hangs while closing would hold its memory for good. Blocks
+/// until none is left. Returns how many there were.
+fn stop_browsers_using_profile(profile: &str, limit: std::time::Duration) -> usize {
     if profile.is_empty() || !std::path::Path::new("/proc/self").exists() {
         return 0;
     }
-    let pids = browser_pids_for_profile(std::path::Path::new("/proc"), profile);
-    for pid in &pids {
-        let _ = std::process::Command::new("kill")
-            .arg("-TERM")
-            .arg(pid.to_string())
-            .status();
+    let running = || browser_pids_for_profile(std::path::Path::new("/proc"), profile);
+    let signal = |name: &str, pids: &[u32]| {
+        for pid in pids {
+            let _ = std::process::Command::new("kill")
+                .args([name, &pid.to_string()])
+                .stderr(std::process::Stdio::null())
+                .status();
+        }
+    };
+    let first = running();
+    signal("-TERM", &first);
+    let asked = std::time::Instant::now();
+    loop {
+        let left = running();
+        if left.is_empty() || asked.elapsed() > limit * 2 + BROWSER_CLOSE_LIMIT {
+            return first.len();
+        }
+        if asked.elapsed() >= limit {
+            signal("-KILL", &left);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
     }
-    pids.len()
 }
 
 /// Chrome refuses to share one user-data directory between instances, so each bridge
@@ -957,14 +976,14 @@ impl SurfaceDriver for SessionBridgeDriver {
         // The bridge does not always take its browser down with it: a browser left
         // running is an orphan window and memory that nothing will ever close.
         if let Some(profile) = self.profile_dir.take() {
-            let killed = kill_browsers_using_profile(&profile);
-            if killed > 0 {
-                debug!("closed {killed} browser process(es) left by the bridge on {profile}");
+            let name = profile.clone();
+            let stop = move || stop_browsers_using_profile(&name, BROWSER_CLOSE_LIMIT);
+            let stopped = tokio::task::spawn_blocking(stop).await.unwrap_or(0);
+            if stopped > 0 {
+                debug!("closed {stopped} browser process(es) left by the bridge on {profile}");
             }
         }
         if let Some(dir) = self.ephemeral_profile.take() {
-            // Give the browser a moment to release the profile.
-            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
             let _ = tokio::fs::remove_dir_all(&dir).await;
         }
         Ok(())
@@ -977,7 +996,8 @@ impl SurfaceDriver for SessionBridgeDriver {
 impl Drop for SessionBridgeDriver {
     fn drop(&mut self) {
         if let Some(profile) = self.profile_dir.take() {
-            kill_browsers_using_profile(&profile);
+            // Dropping must not wait, so the wait has its own thread.
+            std::thread::spawn(move || stop_browsers_using_profile(&profile, BROWSER_CLOSE_LIMIT));
         }
     }
 }
@@ -1299,6 +1319,28 @@ mod tests {
         }
         let _ = browser.kill();
         panic!("the browser outlived its driver");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_browser_that_does_not_close_when_asked_is_ended() {
+        use std::os::unix::process::ExitStatusExt;
+        let profile = format!("/tmp/t3pt-stubborn-test-{}", std::process::id());
+        let mut browser = std::process::Command::new("sh")
+            .args(["-c", "trap '' TERM; echo ready; while :; do sleep 1; done", "sh"])
+            .arg(format!("--user-data-dir={profile}"))
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .expect("stand-in browser");
+        // It must ignore the signal before it is sent.
+        let mut ready = [0u8; 5];
+        std::io::Read::read_exact(browser.stdout.as_mut().unwrap(), &mut ready).unwrap();
+        assert_eq!(stop_browsers_using_profile(&profile, std::time::Duration::from_millis(300)), 1);
+        let status = browser.try_wait().expect("wait");
+        if status.is_none() {
+            let _ = browser.kill();
+        }
+        assert_eq!(status.expect("the browser is still running").signal(), Some(9));
     }
 
     #[test]
