@@ -582,7 +582,7 @@ async fn wait_for(condition: &WaitCondition, deps: &ExecutorDeps, ctx: &RunCtx) 
             let deadline = Instant::now() + Duration::from_millis(*timeout_ms);
             loop {
                 let drivers = deps.drivers.read().await;
-                for (_sid, drv) in drivers.iter() {
+                for drv in drivers.values() {
                     if let Ok(snap) = drv.snapshot(AgentRole::Actor).await {
                         if snap.text_digest.contains(description.as_str())
                             || snap.elements.iter().any(|e| e.name.contains(description.as_str()))
