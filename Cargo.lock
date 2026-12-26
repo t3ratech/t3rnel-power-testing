@@ -3100,7 +3100,7 @@ dependencies = [
 
 [[package]]
 name = "t3pt"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "chrono",
@@ -3118,7 +3118,7 @@ dependencies = [
 
 [[package]]
 name = "t3pt-mcp"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "chrono",
@@ -3135,7 +3135,7 @@ dependencies = [
 
 [[package]]
 name = "t3pt-runner"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "axum",
@@ -3156,7 +3156,7 @@ dependencies = [
 
 [[package]]
 name = "t3pt-server"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3179,7 +3179,7 @@ dependencies = [
 
 [[package]]
 name = "t3pt-worker"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "clap",
@@ -3197,7 +3197,7 @@ dependencies = [
 
 [[package]]
 name = "t3rnel-power-testing-a2a"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3217,7 +3217,7 @@ dependencies = [
 
 [[package]]
 name = "t3rnel-power-testing-agent"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3244,7 +3244,7 @@ dependencies = [
 
 [[package]]
 name = "t3rnel-power-testing-api"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3290,7 +3290,7 @@ dependencies = [
 
 [[package]]
 name = "t3rnel-power-testing-bugzoo"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "askama",
@@ -3310,7 +3310,7 @@ dependencies = [
 
 [[package]]
 name = "t3rnel-power-testing-bus"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "futures",
@@ -3325,7 +3325,7 @@ dependencies = [
 
 [[package]]
 name = "t3rnel-power-testing-checks"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3342,7 +3342,7 @@ dependencies = [
 
 [[package]]
 name = "t3rnel-power-testing-codegen"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "chrono",
@@ -3360,7 +3360,7 @@ dependencies = [
 
 [[package]]
 name = "t3rnel-power-testing-codeindex"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "regex",
@@ -3373,7 +3373,7 @@ dependencies = [
 
 [[package]]
 name = "t3rnel-power-testing-conductor"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3405,7 +3405,7 @@ dependencies = [
 
 [[package]]
 name = "t3rnel-power-testing-core"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "argon2",
@@ -3433,7 +3433,7 @@ dependencies = [
 
 [[package]]
 name = "t3rnel-power-testing-drivers"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3461,7 +3461,7 @@ dependencies = [
 
 [[package]]
 name = "t3rnel-power-testing-gateway"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3485,7 +3485,7 @@ dependencies = [
 
 [[package]]
 name = "t3rnel-power-testing-host"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3507,7 +3507,7 @@ dependencies = [
 
 [[package]]
 name = "t3rnel-power-testing-interposer"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "axum",
@@ -3527,7 +3527,7 @@ dependencies = [
 
 [[package]]
 name = "t3rnel-power-testing-journey"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3551,7 +3551,7 @@ dependencies = [
 
 [[package]]
 name = "t3rnel-power-testing-knowledge"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -3576,7 +3576,7 @@ dependencies = [
 
 [[package]]
 name = "t3rnel-power-testing-llm"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3596,7 +3596,7 @@ dependencies = [
 
 [[package]]
 name = "t3rnel-power-testing-plugin"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "axum",
@@ -3617,7 +3617,7 @@ dependencies = [
 
 [[package]]
 name = "t3rnel-power-testing-scoring"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "chrono",
@@ -3630,7 +3630,7 @@ dependencies = [
 
 [[package]]
 name = "t3rnel-power-testing-store"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "async-trait",

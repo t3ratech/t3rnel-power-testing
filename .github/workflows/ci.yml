@@ -33,6 +33,7 @@ jobs:
       - name: Run all tests against PostgreSQL
         env:
           T3PT_TEST_DATABASE_URL: postgres://postgres:test@127.0.0.1:5432/t3pt_test
+          T3PT_VAULT_MASTER_KEY: a-key-for-this-test-run-only
         run: cargo test --workspace --no-fail-fast
       - name: Check driver pinning and security invariants
         run: |
