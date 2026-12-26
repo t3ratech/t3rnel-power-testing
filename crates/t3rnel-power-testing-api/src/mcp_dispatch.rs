@@ -64,6 +64,9 @@ pub async fn dispatch_v1(
     let st = State(s.clone());
 
     let call = (method, refs.as_slice());
+    if let ("POST", ["codemode", "exec"]) = call {
+        return Ok(crate::codemode::exec_codemode_with_role(s, role, parse_body(body.take())?).await?.0);
+    }
     if let Some(v) = system(st.clone(), call, raw_q, &mut body).await? {
         return Ok(v);
     }
@@ -420,9 +423,6 @@ async fn prompts_tests(
         }
         ("POST", ["sync", "delete"]) => {
             Ok(crate::sync::sync_delete(st, Json(parse_body(body.take())?)).await?.0)
-        }
-        ("POST", ["codemode", "exec"]) => {
-            Ok(crate::codemode::exec_codemode_with_role(s, role, parse_body(body.take())?).await?.0)
         }
         _ => return Ok(None),
     };
