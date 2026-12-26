@@ -1,5 +1,7 @@
 //! Versioned REST + SSE control plane API for CLI, MCP, and console clients.
 
+#![warn(clippy::too_many_lines)]
+
 pub mod auth;
 pub mod auto_export;
 pub mod chat;
@@ -44,10 +46,9 @@ async fn console_page(uri: Uri, index: PathBuf) -> Response {
     }
 }
 
-pub fn router(state: ApiState) -> Router {
-    let console_dir = state.console_dir.clone();
-
-    let v1 = Router::new()
+/// Health, settings and the vault.
+fn system_routes() -> Router<ApiState> {
+    Router::new()
         .route("/health", get(system::health))
         .route("/version", get(system::version))
         .route("/metrics", get(system::metrics))
@@ -61,6 +62,11 @@ pub fn router(state: ApiState) -> Router {
             "/settings/{key}",
             put(system::put_setting).delete(system::delete_setting),
         )
+}
+
+/// Projects, surfaces, personas, journeys and schedules.
+fn project_routes() -> Router<ApiState> {
+    Router::new()
         .route(
             "/projects",
             get(projects::list_projects).post(projects::create_project),
@@ -104,6 +110,11 @@ pub fn router(state: ApiState) -> Router {
             "/schedules/{id}",
             patch(schedules::update_schedule).delete(schedules::delete_schedule),
         )
+}
+
+/// Findings, claims, documents, the inbox and connectors.
+fn record_routes() -> Router<ApiState> {
+    Router::new()
         .route(
             "/projects/{pid}/documents",
             get(governance::list_documents).post(governance::ingest_document),
@@ -114,27 +125,6 @@ pub fn router(state: ApiState) -> Router {
         )
         .route("/projects/{pid}/claims", get(governance::list_claims))
         .route("/projects/{pid}/findings", get(governance::list_findings).post(governance::report_finding))
-        .route(
-            "/projects/{pid}/runs",
-            get(runs::list_runs).post(runs::create_run),
-        )
-        .route("/runs", get(runs::list_recent_runs))
-        .route("/runs/{id}", get(runs::get_run))
-        .route("/runs/{id}/state", post(runs::set_run_state))
-        .route("/runs/{id}/start", post(runs::start_run))
-        .route("/runs/{id}/pause", post(runs::pause_run))
-        .route("/runs/{id}/resume", post(runs::resume_run))
-        .route("/runs/{id}/stop", post(runs::stop_run))
-        .route("/runs/{id}/steer", post(runs::steer_run))
-        .route("/kill", post(runs::kill_all_runs))
-        .route("/runs/{id}/events", get(runs::run_events))
-        .route("/runs/{id}/events/stream", get(runs::stream_events))
-        .route("/runs/{id}/tasks", get(runs::run_tasks))
-        .route("/runs/{id}/findings", get(runs::run_findings))
-        .route("/runs/{id}/observations", get(runs::run_observations))
-        .route("/runs/{id}/gate", get(runs::run_gate))
-        .route("/runs/{id}/report", get(runs::run_report))
-        .route("/artefacts/{sha}", get(runs::get_artefact))
         .route(
             "/findings/{id}",
             get(governance::get_finding).patch(governance::update_finding),
@@ -160,6 +150,37 @@ pub fn router(state: ApiState) -> Router {
         .route("/knowledge", get(governance::list_knowledge))
         .route("/knowledge/search", get(governance::search_knowledge))
         .route("/knowledge/promote", post(governance::promote_knowledge))
+}
+
+/// Runs, their events and evidence.
+fn run_routes() -> Router<ApiState> {
+    Router::new()
+        .route(
+            "/projects/{pid}/runs",
+            get(runs::list_runs).post(runs::create_run),
+        )
+        .route("/runs", get(runs::list_recent_runs))
+        .route("/runs/{id}", get(runs::get_run))
+        .route("/runs/{id}/state", post(runs::set_run_state))
+        .route("/runs/{id}/start", post(runs::start_run))
+        .route("/runs/{id}/pause", post(runs::pause_run))
+        .route("/runs/{id}/resume", post(runs::resume_run))
+        .route("/runs/{id}/stop", post(runs::stop_run))
+        .route("/runs/{id}/steer", post(runs::steer_run))
+        .route("/kill", post(runs::kill_all_runs))
+        .route("/runs/{id}/events", get(runs::run_events))
+        .route("/runs/{id}/events/stream", get(runs::stream_events))
+        .route("/runs/{id}/tasks", get(runs::run_tasks))
+        .route("/runs/{id}/findings", get(runs::run_findings))
+        .route("/runs/{id}/observations", get(runs::run_observations))
+        .route("/runs/{id}/gate", get(runs::run_gate))
+        .route("/runs/{id}/report", get(runs::run_report))
+        .route("/artefacts/{sha}", get(runs::get_artefact))
+}
+
+/// Prompts, tests, the interposer, chat, MCP, code mode and sync.
+fn tool_routes() -> Router<ApiState> {
+    Router::new()
         .route("/prompts", get(prompts::list_prompt_versions))
         .route("/prompts/active", get(prompts::active_prompts))
         .route("/prompts/proposals", post(prompts::propose_prompt))
@@ -197,7 +218,17 @@ pub fn router(state: ApiState) -> Router {
         .route("/sync/status", get(sync::sync_status))
         .route("/sync/push", post(sync::sync_push))
         .route("/sync/pull", post(sync::sync_pull))
-        .route("/sync/delete", post(sync::sync_delete));
+        .route("/sync/delete", post(sync::sync_delete))
+}
+
+pub fn router(state: ApiState) -> Router {
+    let console_dir = state.console_dir.clone();
+
+    let v1 = system_routes()
+        .merge(project_routes())
+        .merge(record_routes())
+        .merge(run_routes())
+        .merge(tool_routes());
 
     let mut app: Router<ApiState> = Router::new()
         .nest("/api/v1", v1)

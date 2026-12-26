@@ -1,6 +1,8 @@
 //! Agent runtime: role definitions, bounded prompt context assembly,
 //! tool execution mapping, and iterative tool-calling loop.
 
+#![warn(clippy::too_many_lines)]
+
 pub mod context;
 pub mod loop_;
 pub mod prompts;

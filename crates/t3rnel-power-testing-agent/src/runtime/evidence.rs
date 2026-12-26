@@ -244,6 +244,35 @@ pub(crate) struct Scenario<'a> {
     pub surface: Option<(&'a SurfaceKind, &'a str)>,
 }
 
+/// Why the named calls went somewhere else than the server or the path the scenario is about.
+fn wrong_place(scenario: &Scenario, given: &str, named: &[&Evidence]) -> Option<String> {
+    if let Some((SurfaceKind::Mcp, base)) = scenario.surface {
+        let base = base.trim_end_matches('/');
+        let tool = given
+            .split_once(" calling ")
+            .and_then(|(_, rest)| rest.split_whitespace().next())
+            .map(|t| t.trim_matches(|c: char| !c.is_alphanumeric()))
+            .filter(|t| !matches!(*t, "" | "the" | "a" | "an" | "any" | "tools" | "with"));
+        let asked = named.iter().any(|e| {
+            e.url.split('?').next().unwrap_or_default().trim_end_matches('/') == base
+                && tool.is_none_or(|t| e.sent.to_lowercase().contains(t))
+        });
+        if !asked {
+            let what = tool.map(|t| format!(" for `{t}`")).unwrap_or_default();
+            return Some(format!("the scenario is about the MCP server at {base}, and none of the calls you name asked it{what}"));
+        }
+    }
+    if matches!(scenario.surface, Some((SurfaceKind::ApiRest, _))) {
+        let place = given.split_once(" on ").and_then(|(_, r)| r.split_once(':')).map(|(p, _)| p.trim());
+        if let Some(place) = place.filter(|p| p.contains('/') && !p.contains(' ')) {
+            if !named.iter().any(|e| path_shows(e.path(), place)) {
+                return Some(format!("none of the calls you name went to `{place}`"));
+            }
+        }
+    }
+    None
+}
+
 /// Why `cited` (indexes into `log`) and `reason` do not bear out a pass, if they do not.
 pub(crate) fn objection(
     scenario: &Scenario,
@@ -277,29 +306,8 @@ pub(crate) fn objection(
         return Some("a list with nothing in it does not show that it is filtered".into());
     }
 
-    if let Some((SurfaceKind::Mcp, base)) = scenario.surface {
-        let base = base.trim_end_matches('/');
-        let tool = given
-            .split_once(" calling ")
-            .and_then(|(_, rest)| rest.split_whitespace().next())
-            .map(|t| t.trim_matches(|c: char| !c.is_alphanumeric()))
-            .filter(|t| !matches!(*t, "" | "the" | "a" | "an" | "any" | "tools" | "with"));
-        let asked = named.iter().any(|e| {
-            e.url.split('?').next().unwrap_or_default().trim_end_matches('/') == base
-                && tool.is_none_or(|t| e.sent.to_lowercase().contains(t))
-        });
-        if !asked {
-            let what = tool.map(|t| format!(" for `{t}`")).unwrap_or_default();
-            return Some(format!("the scenario is about the MCP server at {base}, and none of the calls you name asked it{what}"));
-        }
-    }
-    if kind == Some(&SurfaceKind::ApiRest) {
-        let place = given.split_once(" on ").and_then(|(_, r)| r.split_once(':')).map(|(p, _)| p.trim());
-        if let Some(place) = place.filter(|p| p.contains('/') && !p.contains(' ')) {
-            if !named.iter().any(|e| path_shows(e.path(), place)) {
-                return Some(format!("none of the calls you name went to `{place}`"));
-            }
-        }
+    if let Some(why) = wrong_place(scenario, given, &named) {
+        return Some(why);
     }
 
     // Steps on a page: described is not done.

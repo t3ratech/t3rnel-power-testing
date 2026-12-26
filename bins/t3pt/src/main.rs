@@ -1,5 +1,7 @@
 //! t3pt — CLI client for the T3rnel Power Testing v1 API.
 
+#![warn(clippy::too_many_lines)]
+
 mod commands;
 mod extra_commands;
 mod pack;
