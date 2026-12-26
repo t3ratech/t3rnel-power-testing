@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use t3rnel_power_testing_core::{
-    find_mcp_tool, mcp_catalog, mcp_route_for_tool, mcp_tool_specs_json, ActionClass, AgentRole,
+    current_name, find_mcp_tool, mcp_catalog, mcp_route_for_tool, mcp_tool_specs_json, ActionClass, AgentRole,
     EnvironmentTag, McpProfile, RunId,
 };
 use t3rnel_power_testing_gateway::{
@@ -54,7 +54,7 @@ fn rpc_err(id: Value, code: i64, msg: &str) -> Json<Value> {
     post,
     path = "/api/v1/mcp",
     tag = "mcp",
-    params(("profile" = Option<String>, Query, description = "operator | full")),
+    params(("profile" = Option<String>, Query, description = "core (default) or full")),
     request_body = McpJsonRpcRequest,
     responses((status = 200, description = "MCP JSON-RPC 2.0 response"))
 )]
@@ -70,7 +70,7 @@ pub async fn mcp_http(
         .profile
         .as_deref()
         .map(McpProfile::parse)
-        .unwrap_or(McpProfile::Full);
+        .unwrap_or_default();
 
     let res = match req.method.as_str() {
         "initialize" => Ok(json!({
@@ -119,7 +119,7 @@ async fn execute_hosted_mcp_tool(
         return Err((-32602, format!("unknown tool '{name}'")));
     };
 
-    if !spec.read_only && !role.can_mutate() && name != "t3pt_code" {
+    if !spec.read_only && !role.can_mutate() && spec.name != "t3pt_script_run" {
         return Err((
             -32001,
             format!("viewer token cannot invoke mutating MCP tool '{name}'"),
@@ -139,7 +139,7 @@ async fn execute_hosted_mcp_tool(
     } else {
         ActionClass::WriteSafe
     };
-    let scan_params = scrub_expected_secret_inputs(name, args);
+    let scan_params = scrub_expected_secret_inputs(spec.name, args);
     let action = ActionRequest {
         agent: AgentRole::Conductor,
         agent_instance: None,
@@ -148,7 +148,7 @@ async fn execute_hosted_mcp_tool(
         surface: None,
         env,
         class,
-        tool: name.to_string(),
+        tool: spec.name.to_string(),
         target: target.clone(),
         params: scan_params,
         secret_refs: vec![],
@@ -174,7 +174,7 @@ async fn execute_hosted_mcp_tool(
 
     let route = mcp_route_for_tool(name, args).map_err(|e| (e.code, e.message))?;
     let mut body = route.body;
-    if !role.can_mutate() && name == "t3pt_code" {
+    if !role.can_mutate() && spec.name == "t3pt_script_run" {
         if let Some(ref mut v) = body {
             if let Some(map) = v.as_object_mut() {
                 map.insert("read_only".into(), json!(true));
@@ -244,7 +244,7 @@ fn extract_run_id(args: &Value) -> Option<RunId> {
 }
 
 fn scrub_expected_secret_inputs(tool: &str, args: &Value) -> Value {
-    if !matches!(tool, "t3pt_vault_upsert" | "t3pt_scope_verify") {
+    if !matches!(current_name(tool), "t3pt_vault_set" | "t3pt_scope_verify") {
         return args.clone();
     }
     let mut cloned = args.clone();
@@ -313,7 +313,7 @@ mod tests {
         assert!(!tools.is_empty());
         assert!(tools
             .iter()
-            .any(|t| t["name"] == "t3pt_latest_surface_summary"));
+            .any(|t| t["name"] == "t3pt_run_launch"));
 
         let denied = mcp_http(
             State(state),

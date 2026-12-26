@@ -11,7 +11,7 @@ use axum::{
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
-use t3rnel_power_testing_core::{is_mutating_mcp_tool, mcp_route_for_tool};
+use t3rnel_power_testing_core::{current_name, is_mutating_mcp_tool, mcp_route_for_tool};
 use utoipa::ToSchema;
 
 #[derive(Deserialize, ToSchema)]
@@ -123,8 +123,8 @@ struct ApiSdkCaller {
 impl SdkCaller for ApiSdkCaller {
     async fn call(&self, method: &str, args: Value) -> Result<Value, String> {
         let tool_name = resolve_sdk_tool(method);
-        if tool_name == "t3pt_code" {
-            return Err("nested t3pt_code execution is prohibited".into());
+        if current_name(tool_name) == "t3pt_script_run" {
+            return Err("a script cannot start another script".into());
         }
         if is_mutating_mcp_tool(tool_name) && !self.role.can_mutate() {
             return Err(format!(

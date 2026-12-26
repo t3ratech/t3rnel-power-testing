@@ -37,6 +37,8 @@ The installer checks the SHA-512 of the download, and its [minisign](https://jed
 
 If the server needs a token, add `T3PT_TOKEN` to `env`.
 
+It lists 21 tools, enough to set up a project, run tests, answer questions, and read findings, the release gate and the report. Every input and output is described. To list the administration tools as well (agents, schedules, settings, prompts and others), add `"args": ["--profile", "full"]`. To hide every tool that changes something, set `T3PT_MCP_READ_ONLY` to `1` in `env`.
+
 It is listed in the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.t3ratech/t3rnel-power-testing) as `io.github.t3ratech/t3rnel-power-testing`, and on Glama, where you can browse its tools and quality score:
 
 [![T3rnel Power Testing on Glama](https://glama.ai/mcp/servers/t3ratech/t3rnel-power-testing/badges/score.svg)](https://glama.ai/mcp/servers/t3ratech/t3rnel-power-testing)
