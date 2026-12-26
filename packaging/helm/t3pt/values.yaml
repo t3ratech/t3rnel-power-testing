@@ -16,6 +16,9 @@ env:
 # A secret you create, holding DATABASE_URL, T3PT_API_TOKEN and T3PT_VAULT_MASTER_KEY.
 existingSecret: "t3pt-secrets"
 
+# Names the server answers to besides its service name, such as the host of your ingress.
+allowedHosts: []
+
 # Room for screenshots, reports and other evidence.
 storage: 10Gi
 

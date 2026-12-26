@@ -36,16 +36,26 @@ spec:
               value: {{ .Values.env.T3PT_BIND | quote }}
             - name: T3PT_EMBEDDED_WORKER
               value: {{ .Values.env.T3PT_EMBEDDED_WORKER | quote }}
+            - name: T3PT_ALLOWED_HOSTS
+              value: {{ prepend .Values.allowedHosts (printf "%s-t3pt" .Release.Name) | join "," | quote }}
           readinessProbe:
             httpGet:
               path: /api/v1/health
               port: http
+              # The server answers only to names it knows, and the pod's address is not one.
+              httpHeaders:
+                - name: Host
+                  value: localhost
             initialDelaySeconds: 5
             periodSeconds: 10
           livenessProbe:
             httpGet:
               path: /api/v1/health
               port: http
+              # The server answers only to names it knows, and the pod's address is not one.
+              httpHeaders:
+                - name: Host
+                  value: localhost
             initialDelaySeconds: 10
             periodSeconds: 20
           securityContext:

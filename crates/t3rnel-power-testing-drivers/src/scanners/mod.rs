@@ -25,6 +25,7 @@ const SCANNER_ENV_ALLOWLIST: &[&str] = &[
     "TEMP",
     "TMP",
     "SSL_CERT_FILE",
+    "TRIVY_CACHE_DIR",
 ];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -205,6 +206,20 @@ mod tests {
             assert_eq!(prog, meta.binary);
             assert!(!args.is_empty());
         }
+    }
+
+    #[test]
+    fn trivy_does_not_give_up_before_the_limit_it_is_run_with() {
+        let (_, args) = build_scanner_command(
+            ScannerKind::Trivy,
+            "/src",
+            std::path::Path::new("/tmp/out.sarif"),
+            std::path::Path::new("/tmp"),
+        )
+        .unwrap();
+        let at = args.iter().position(|a| a == "--timeout").expect("a limit of its own");
+        assert_eq!(args[at + 1], "60m");
+        assert_eq!(args.last().unwrap(), "/src");
     }
 
     #[test]

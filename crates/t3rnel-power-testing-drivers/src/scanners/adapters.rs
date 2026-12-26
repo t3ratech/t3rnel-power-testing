@@ -298,6 +298,10 @@ pub fn build_scanner_command(
             // Gitleaks looks for secrets, and hides them.
             "--scanners".into(),
             "vuln,misconfig".into(),
+            // Its own limit of 5 minutes ends the first download of the database on a slow connection;
+            // `run_scanner` has the limit that counts.
+            "--timeout".into(),
+            "60m".into(),
             "--format".into(),
             "sarif".into(),
             "--output".into(),

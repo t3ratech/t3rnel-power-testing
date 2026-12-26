@@ -32,7 +32,8 @@ RUN set -eux; \
 
 COPY ${TARGETARCH}/t3pt-runner /usr/local/bin/t3pt-runner
 USER 10001:10001
-ENV HOME=/home/runner
+# The vulnerability database is kept with the runner's own files, so a new container does not download it again.
+ENV HOME=/home/runner TRIVY_CACHE_DIR=/home/runner/.t3pt/trivy
 WORKDIR /home/runner
 RUN t3pt-runner --version && semgrep --version && trivy --version && gitleaks version
 ENTRYPOINT ["t3pt-runner"]

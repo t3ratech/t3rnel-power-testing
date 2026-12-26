@@ -53,4 +53,5 @@ kubectl rollout status deployment/try-t3pt --timeout 240s
 kubectl port-forward service/try-t3pt 18080:8080 >/dev/null & forward=$!
 healthy http://127.0.0.1:18080
 kill "$forward"
+kubectl exec deployment/try-t3pt -- node -e "fetch('http://try-t3pt:8080/api/v1/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
 echo "ok   the Helm chart starts the server"
