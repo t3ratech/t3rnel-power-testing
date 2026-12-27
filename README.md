@@ -1,14 +1,10 @@
 # T3rnel Power Testing
 
+> **Let AI test your whole app.** T3rnel Power Testing runs your use cases, looks for what you missed, and gives you the steps, the proof and a suggested fix for each problem. It runs on your own Linux computer with your own AI model. The free plan covers one project.
+>
+> [Get started](https://power-testing.t3ratech.co.zw/docs) · [Prices](https://power-testing.t3ratech.co.zw/pricing) · [Benchmark](https://power-testing.t3ratech.co.zw/benchmark)
+
 **An autonomous, multi-agent quality platform for websites, mobile apps, APIs, MCP servers, and messaging channels.** Give it a project's specs and target surfaces and it maps flows, executes cross-surface journeys, proves findings across independent contexts, compiles mutation-checked regression suites, and evaluates an explicit readiness gate.
-
-## Architecture highlights
-
-- **Agents reason; Rust asserts.** Models plan exploration and judge ambiguous UX/copy issues while deterministic Rust enforces budgets, scope gates, network checks, accessibility/security checks, and scoring.
-- **PostgreSQL-backed durability.** All state, observations, hash-chained event ledgers, findings, and prompts live in PostgreSQL (standard Postgres 16+ or Neon).
-- **Credential vault and tamper-evident logs.** Credentials in the write-only vault use Argon2id/HKDF-SHA512 key derivation and XChaCha20-Poly1305 AEAD envelope encryption backed by an explicit master key (OS keyring, `0600` key file, or `T3PT_VAULT_MASTER_KEY`). Scope attestations are signed with HMAC-SHA512 and event logs are SHA-512 hash-chained.
-- **Rust backend + thin React console.** All orchestration, A2A dispatch, gateway policy, drivers, scanners, and storage run in native Rust (`crates/` and `bins/`). Node.js is used for the Vite/React console (`console/`) and external MCP browser bridges.
-- **22 specialised agent roles & A2A.** Exposed over versioned REST/SSE (`/api/v1/*`) and per-role JSON-RPC 2.0 endpoints (`/a2a/<role>/`).
 
 ## Install
 
@@ -64,6 +60,14 @@ It lists 21 tools, enough to set up a project, run tests, answer questions, and 
 It is listed in the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.t3ratech/t3rnel-power-testing) as `io.github.t3ratech/t3rnel-power-testing`, and on Glama, where you can browse its tools and quality score:
 
 [![T3rnel Power Testing on Glama](https://glama.ai/mcp/servers/t3ratech/t3rnel-power-testing/badges/score.svg)](https://glama.ai/mcp/servers/t3ratech/t3rnel-power-testing)
+
+## Architecture highlights
+
+- **Agents reason; Rust asserts.** Models plan exploration and judge ambiguous UX/copy issues while deterministic Rust enforces budgets, scope gates, network checks, accessibility/security checks, and scoring.
+- **PostgreSQL-backed durability.** All state, observations, hash-chained event ledgers, findings, and prompts live in PostgreSQL (standard Postgres 16+ or Neon).
+- **Credential vault and tamper-evident logs.** Credentials in the write-only vault use Argon2id/HKDF-SHA512 key derivation and XChaCha20-Poly1305 AEAD envelope encryption backed by an explicit master key (OS keyring, `0600` key file, or `T3PT_VAULT_MASTER_KEY`). Scope attestations are signed with HMAC-SHA512 and event logs are SHA-512 hash-chained.
+- **Rust backend + thin React console.** All orchestration, A2A dispatch, gateway policy, drivers, scanners, and storage run in native Rust (`crates/` and `bins/`). Node.js is used for the Vite/React console (`console/`) and external MCP browser bridges.
+- **22 specialised agent roles & A2A.** Exposed over versioned REST/SSE (`/api/v1/*`) and per-role JSON-RPC 2.0 endpoints (`/a2a/<role>/`).
 
 ## Build from source
 
