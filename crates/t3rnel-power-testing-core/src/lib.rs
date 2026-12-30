@@ -10,6 +10,7 @@ mod mcp_args;
 pub mod mcp_catalog;
 pub mod mcp_routes;
 pub mod model;
+pub mod net;
 pub mod tasks;
 pub mod telemetry;
 

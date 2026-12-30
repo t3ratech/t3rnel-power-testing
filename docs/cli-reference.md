@@ -35,3 +35,30 @@ Configuration loads once at startup in order of increasing precedence:
 - `t3pt prompt list|active|propose|approve|reject`
 - `t3pt eval bugzoo --mode clean|defective`
 - `t3pt report <run_id> --format json|md|html|sarif|junit`
+
+## `t3pt-audit`
+
+Opens one public website in Chrome, as a visitor would, and prints each problem as soon as it is confirmed: what is wrong, who it affects, the evidence, how to see it yourself, and a fix with code. It needs no server, database or AI model; every check is fixed.
+
+```bash
+cargo build --release -p t3pt-audit
+target/release/t3pt-audit check https://example.com
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--max-problems` | Stop after this many problems | 5 |
+| `--max-seconds` | Stop after this time | 300 |
+| `--max-pages` | Open at most this many pages of the site | 15 |
+| `--skip SEO-001,NET-005` | Checks to leave out | none |
+| `--json` | One JSON object a line | off |
+| `--pictures <dir>` | Save a picture of each problem that can be seen | off |
+| `--chrome <path>` or `T3PT_AUDIT_CHROME` | The Chrome or Chromium to use | the one in `PATH` |
+| `--user-agent` | The user agent for every request | a browser's, followed by this program's name and address |
+
+- **It only looks.** It never signs in, fills in or sends a form, or clicks anything. It follows `robots.txt` and opens at most one page a second.
+- **It only visits public addresses**, on ports 80 and 443. Private and local addresses are refused, also for every file a page asks for.
+- **It reports a problem only when it saw it in two separate visits.** Several places with the same problem are one entry with a count.
+- Chrome runs with its own sandbox, with a new profile that is deleted afterwards. On Ubuntu 23.10 and later, a Chrome that was not installed from a package needs an AppArmor profile that allows it `userns`.
+
+`t3pt-audit serve --service <https address>` does the same for jobs from a service, one at a time. The key comes from the environment variable `T3PT_AUDIT_KEY`. The calls it makes are in `crates/t3rnel-power-testing-audit/src/service.rs`.

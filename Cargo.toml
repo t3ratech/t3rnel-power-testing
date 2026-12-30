@@ -21,11 +21,13 @@ members = [
     "crates/t3rnel-power-testing-interposer",
     "crates/t3rnel-power-testing-bugzoo",
     "crates/t3rnel-power-testing-plugin",
+    "crates/t3rnel-power-testing-audit",
     "bins/t3pt-server",
     "bins/t3pt-worker",
     "bins/t3pt",
     "bins/t3pt-mcp",
     "bins/t3pt-runner",
+    "bins/t3pt-audit",
 ]
 
 [workspace.package]

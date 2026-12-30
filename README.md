@@ -25,6 +25,16 @@ The installer checks the SHA-512 of the download and its signature, with [minisi
 
 The container image, `ghcr.io/t3ratech/t3pt`, has a browser in it for testing websites. Everything else needs one on the same computer.
 
+## Look at one website quickly
+
+`t3pt-audit` opens a public website in Chrome as a visitor would and prints confirmed problems with evidence, steps and a fix. It uses fixed checks and needs no server, database or AI model.
+
+```bash
+cargo run --release -p t3pt-audit -- check https://example.com
+```
+
+The options and the limits it keeps to are in the [CLI reference](docs/cli-reference.md#t3pt-audit).
+
 ## See findings in your editor
 
 | Editor | How |

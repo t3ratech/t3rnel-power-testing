@@ -6,8 +6,9 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha512};
 use std::collections::BTreeMap;
-use std::net::{IpAddr, Ipv4Addr};
+use std::net::IpAddr;
 use std::sync::OnceLock;
+pub use t3rnel_power_testing_core::net::check_ip_allowed;
 use t3rnel_power_testing_core::*;
 use url::Url;
 
@@ -553,63 +554,6 @@ impl CompiledPolicy {
     pub fn evaluate(&self, req: &ActionRequest) -> Decision {
         self.evaluate_with_key(req, None)
     }
-}
-
-pub fn check_ip_allowed(
-    ip: IpAddr,
-    env: EnvironmentTag,
-    block_private_non_local: bool,
-) -> Result<(), String> {
-    let canonical = match ip {
-        IpAddr::V6(v6) => match v6.to_ipv4_mapped() {
-            Some(v4) => IpAddr::V4(v4),
-            None => IpAddr::V6(v6),
-        },
-        v4 => v4,
-    };
-
-    match canonical {
-        IpAddr::V4(v4) => {
-            if v4.is_link_local() {
-                return Err(format!("link-local address blocked: {}", ip));
-            }
-            if v4.is_multicast() || v4.is_broadcast() || v4.is_unspecified() {
-                return Err(format!("special-use IPv4 address blocked: {}", ip));
-            }
-            if block_private_non_local
-                && env != EnvironmentTag::Local
-                && (v4.is_private() || v4.is_loopback() || is_cgnat_v4(v4))
-            {
-                return Err(format!(
-                    "private/loopback address '{}' blocked on {:?} target",
-                    ip, env
-                ));
-            }
-        }
-        IpAddr::V6(v6) => {
-            if (v6.segments()[0] & 0xffc0) == 0xfe80 {
-                return Err(format!("link-local IPv6 address blocked: {}", ip));
-            }
-            if v6.is_multicast() || v6.is_unspecified() {
-                return Err(format!("special-use IPv6 address blocked: {}", ip));
-            }
-            if block_private_non_local
-                && env != EnvironmentTag::Local
-                && (v6.is_loopback() || v6.is_unique_local())
-            {
-                return Err(format!(
-                    "private/loopback IPv6 '{}' blocked on {:?} target",
-                    ip, env
-                ));
-            }
-        }
-    }
-    Ok(())
-}
-
-fn is_cgnat_v4(v4: Ipv4Addr) -> bool {
-    let o = v4.octets();
-    o[0] == 100 && (o[1] & 0xc0) == 64
 }
 
 /// Validates target scheme, rejects embedded URL credentials, cloud metadata hostnames,

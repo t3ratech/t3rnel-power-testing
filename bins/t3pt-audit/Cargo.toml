@@ -1,0 +1,13 @@
+[package]
+name = "t3pt-audit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+t3rnel-power-testing-audit = { path = "../../crates/t3rnel-power-testing-audit" }
+tokio.workspace = true
+serde_json.workspace = true
+clap.workspace = true
+anyhow.workspace = true
+tracing-subscriber.workspace = true
