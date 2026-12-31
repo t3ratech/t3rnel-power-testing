@@ -73,7 +73,8 @@ async fn a_snapshot_names_controls_as_a_person_would() {
         <input id="send" type="submit" value="Send">
         <input id="go" type="image" alt="Go" width="20" height="20">
         <button id="save" title="Ctrl+S">Save</button>
-        <a id="bare" href="#"><img alt="" width="20" height="20"></a>"##,
+        <a id="bare" href="#"><img alt="" width="20" height="20"></a>
+        <div style="visibility: hidden"><button><span>English</span></button></div>"##,
     )
     .await;
 
@@ -81,7 +82,7 @@ async fn a_snapshot_names_controls_as_a_person_would() {
     let names: Vec<&str> = snapshot.elements.iter().map(|e| e.name.as_str()).collect();
     assert_eq!(
         names,
-        ["Home", "Close", "Search", "More options", "Size", "Send", "Go", "Save", ""]
+        ["Home", "Close", "Search", "More options", "Size", "Send", "Go", "Save", "", "English"]
     );
 }
 

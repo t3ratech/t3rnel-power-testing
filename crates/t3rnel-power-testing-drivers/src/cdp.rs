@@ -223,7 +223,9 @@ impl SurfaceDriver for CdpDriver {
                 const own = field
                     ? flat(Array.from(el.labels || []).map((l) => l.textContent).join(' '))
                         || (['submit', 'button', 'reset'].includes(el.type) ? flat(el.value) : '')
-                    : flat(el.innerText);
+                    // `innerText` is empty for what `visibility: hidden` hides, such as a closed menu. Its words
+                    // are still its name, and reporting it as unnamed would be false.
+                    : flat(el.innerText) || (el.checkVisibility({ visibilityProperty: true }) ? '' : flat(el.textContent));
                 if (own) return own;
                 const picture = [el, ...(field ? [] : el.querySelectorAll('img[alt],[aria-label],svg>title'))]
                     .map((p) => flat(p.getAttribute('alt') || p.getAttribute('aria-label') || (p === el ? '' : p.textContent)))
