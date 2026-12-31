@@ -10,13 +10,38 @@ pub fn ended(state: &str) -> bool {
     ENDED.contains(&state)
 }
 
-/// The state and findings of a run once it has ended.
+/// Failed looks in a row before the watch gives up: with one every 5 s, five minutes.
+const PATIENCE: u32 = 60;
+
+/// What one look at the engine gave, or `None` when it failed and the next one may not.
+fn look<T>(answer: Result<T>, failed: &mut u32) -> Result<Option<T>> {
+    match answer {
+        Ok(value) => {
+            *failed = 0;
+            Ok(Some(value))
+        }
+        Err(e) if *failed + 1 < PATIENCE => {
+            if *failed == 0 {
+                eprintln!("The engine did not answer ({e:#}); asking again.");
+            }
+            *failed += 1;
+            Ok(None)
+        }
+        Err(e) => Err(e),
+    }
+}
+
+/// The state and findings of a run once it has ended. A request that fails now and then does not end the watch.
 pub async fn wait_for(c: &Client, run: &str) -> Result<(String, Vec<Value>)> {
+    let mut failed = 0;
     loop {
-        let row = c.get(&format!("/api/v1/runs/{run}")).await?;
-        let state = row["state"].as_str().or_else(|| row["run"]["state"].as_str()).context("the run has no state")?;
-        if ended(state) {
-            return Ok((state.to_string(), findings(c, run).await?));
+        if let Some(row) = look(c.get(&format!("/api/v1/runs/{run}")).await, &mut failed)? {
+            let state = row["state"].as_str().or_else(|| row["run"]["state"].as_str()).context("the run has no state")?;
+            if ended(state) {
+                if let Some(found) = look(findings(c, run).await, &mut failed)? {
+                    return Ok((state.to_string(), found));
+                }
+            }
         }
         tokio::time::sleep(std::time::Duration::from_secs(5)).await;
     }
@@ -65,6 +90,20 @@ pub fn closing_words(state: &str, project: &str, run: &str, findings: &[Value]) 
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_request_that_fails_now_and_then_does_not_end_the_watch() {
+        let mut failed = 0;
+        for _ in 1..PATIENCE {
+            assert!(look::<()>(Err(anyhow::anyhow!("HTTP 500")), &mut failed).unwrap().is_none());
+        }
+        assert_eq!(look(Ok(1), &mut failed).unwrap(), Some(1));
+        assert_eq!(failed, 0, "an answer starts the count again");
+        for _ in 1..PATIENCE {
+            assert!(look::<()>(Err(anyhow::anyhow!("HTTP 500")), &mut failed).unwrap().is_none());
+        }
+        assert!(look::<()>(Err(anyhow::anyhow!("gone")), &mut failed).is_err(), "an engine that stays away ends it");
+    }
 
     #[test]
     fn the_end_of_a_run_says_what_was_found_and_what_to_do_next() {
