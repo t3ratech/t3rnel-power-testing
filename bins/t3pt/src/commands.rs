@@ -72,6 +72,7 @@ impl Client {
 pub(crate) async fn dispatch(c: &Client, cmd: Cmd) -> Result<Value> {
     match cmd {
         Cmd::Pack { cmd } => crate::pack::dispatch(&t3rnel_power_testing_core::resolve_home_dir(), cmd),
+        Cmd::Up => bail!("`t3pt up` runs before any request to the engine"),
         Cmd::Health => c.get("/api/v1/health").await,
         Cmd::Probes => c.get("/api/v1/system/probes").await,
         Cmd::Doctor => c.get("/api/v1/system/doctor").await,
@@ -320,6 +321,9 @@ async fn dispatch_run(c: &Client, cmd: RunCmd) -> Result<Value> {
 async fn watch_run(c: &Client, id: &str) -> Result<Value> {
     let mut since = 0i64;
     loop {
+        // Read the state first, so events written before the end are still printed.
+        let row = c.get(&format!("/api/v1/runs/{}", id)).await?;
+        let state = row["state"].as_str().or_else(|| row["run"]["state"].as_str()).context("the run has no state")?.to_string();
         let v = c
             .get(&format!(
                 "/api/v1/runs/{}/events?since_seq={}&limit=200",
@@ -333,6 +337,12 @@ async fn watch_run(c: &Client, id: &str) -> Result<Value> {
                 }
                 println!("{}", serde_json::to_string(e)?);
             }
+        }
+        if crate::finish::ended(&state) {
+            let found = crate::finish::findings(c, id).await?;
+            let project = row["project_id"].as_str().or_else(|| row["run"]["project_id"].as_str()).context("the run has no project")?;
+            eprintln!("{}", crate::finish::closing_words(&state, project, id, &found));
+            return Ok(json!({"run_id": id, "state": state, "findings": found.len()}));
         }
         tokio::time::sleep(std::time::Duration::from_secs(1)).await;
     }

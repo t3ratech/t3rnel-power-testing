@@ -8,7 +8,7 @@ name="t3pt-${version}-${target}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/$name/bin" "$work/$name/share/t3pt" "$out"
-for b in t3pt t3pt-server t3pt-worker t3pt-mcp t3pt-plugin t3pt-runner; do
+for b in t3pt t3pt-server t3pt-worker t3pt-mcp t3pt-plugin t3pt-runner t3pt-bugzoo; do
   install -m 0755 "$bins/$b" "$work/$name/bin/$b"
 done
 cp -r "$here/console/dist" "$work/$name/share/t3pt/console"

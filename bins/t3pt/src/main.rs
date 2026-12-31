@@ -4,7 +4,9 @@
 
 mod commands;
 mod extra_commands;
+mod finish;
 mod pack;
+mod up;
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
@@ -26,6 +28,8 @@ pub(crate) struct Cli {
 
 #[derive(Subcommand)]
 pub(crate) enum Cmd {
+    /// Start the engine, its database and a demo shop with planted faults, then test the shop.
+    Up,
     /// API & storage health check.
     Health,
     /// Driver, database, encrypted vault, and LLM diagnostics.
@@ -592,6 +596,9 @@ pub(crate) enum SyncCmd {
 #[tokio::main]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
+    if let Cmd::Up = cli.cmd {
+        return up::up(&resolve_home_dir()).await;
+    }
     let token = resolve_cli_token(cli.token);
     let client = Client {
         base: cli.api.trim_end_matches('/').to_string(),

@@ -1,0 +1,12 @@
+# The demo target `t3pt up` adds: a small shop with planted faults, reachable only by the engine.
+services:
+  demo:
+    image: ghcr.io/t3ratech/t3pt:${T3PT_VERSION:?Set T3PT_VERSION}
+    restart: unless-stopped
+    entrypoint: ["/usr/local/bin/t3pt-bugzoo"]
+    command: ["serve", "--host", "0.0.0.0", "--port", "4700"]
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL

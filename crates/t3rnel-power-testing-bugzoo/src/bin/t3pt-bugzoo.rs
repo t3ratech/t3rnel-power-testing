@@ -19,6 +19,9 @@ enum Cmd {
         /// Serve the version without the planted faults.
         #[arg(long)]
         clean: bool,
+        /// The address to listen on. The planted faults are real: keep it private.
+        #[arg(long, default_value = "127.0.0.1")]
+        host: String,
         #[arg(long, default_value_t = 4700)]
         port: u16,
     },
@@ -29,8 +32,8 @@ enum Cmd {
 #[tokio::main]
 async fn main() -> Result<()> {
     match Cli::parse().cmd {
-        Cmd::Serve { clean, port } => {
-            let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;
+        Cmd::Serve { clean, host, port } => {
+            let listener = tokio::net::TcpListener::bind((host.as_str(), port)).await?;
             println!("Bug Zoo on http://{}", listener.local_addr()?);
             let mode = if clean { BugZooMode::Clean } else { BugZooMode::Defective };
             axum::serve(listener, build_router(mode)).await?;
