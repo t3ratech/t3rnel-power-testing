@@ -17,7 +17,9 @@
 set -euo pipefail
 
 REPO="${T3PT_RELEASE_REPO:-t3ratech/t3rnel-power-testing}"
-BINARIES=(t3pt t3pt-server t3pt-worker t3pt-mcp t3pt-plugin t3pt-runner t3pt-bugzoo)
+BINARIES=(t3pt t3pt-server t3pt-worker t3pt-mcp t3pt-plugin t3pt-runner)
+# Programs that releases before 0.1.9 did not pack.
+OPTIONAL_BINARIES=(t3pt-bugzoo)
 # Pinned release signing public key (override only for test fixtures via T3PT_MINISIGN_PUBKEY)
 MINISIGN_PUBKEY="${T3PT_MINISIGN_PUBKEY:-RWRpei7ou62l9bzsO8RFZgJUObPUkJY47NZuaV3A5ZMng/NYRVXq4Wag}"
 
@@ -135,6 +137,9 @@ mkdir -p "$PREFIX/bin" "$PREFIX/share/t3pt"
 for b in "${BINARIES[@]}"; do
   [[ -f "$root/bin/$b" ]] || { err "archive missing $b"; exit 1; }
   install -m 0755 "$root/bin/$b" "$PREFIX/bin/$b"
+done
+for b in "${OPTIONAL_BINARIES[@]}"; do
+  if [[ -f "$root/bin/$b" ]]; then install -m 0755 "$root/bin/$b" "$PREFIX/bin/$b"; fi
 done
 if [[ -d "$root/share/t3pt/console" ]]; then
   mkdir -p "$PREFIX/share/t3pt/console"

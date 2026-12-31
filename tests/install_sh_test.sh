@@ -17,7 +17,7 @@ VER="0.1.9"
 # Build fake release directory
 REL="$TMP/releases"
 mkdir -p "$REL/download/v${VER}" "$TMP/src/t3pt-${VER}-${TARGET}/bin" "$TMP/src/t3pt-${VER}-${TARGET}/share/t3pt/console"
-for b in t3pt t3pt-server t3pt-worker t3pt-mcp t3pt-plugin t3pt-runner; do
+for b in t3pt t3pt-server t3pt-worker t3pt-mcp t3pt-plugin t3pt-runner t3pt-bugzoo; do
   printf '#!/bin/sh\necho %s\n' "$b" > "$TMP/src/t3pt-${VER}-${TARGET}/bin/$b"
   chmod +x "$TMP/src/t3pt-${VER}-${TARGET}/bin/$b"
 done
@@ -72,6 +72,15 @@ PREFIX1="$TMP/prefix1"
 bash "$ROOT_DIR/scripts/install.sh" --no-service --prefix "$PREFIX1"
 [[ -x "$PREFIX1/bin/t3pt" ]] || { echo "FAIL: binary missing"; exit 1; }
 echo "PASS: latest resolution + valid sha512"
+
+# 1a. The demo shop program is installed, and a release from before it was packed still installs
+[[ -x "$PREFIX1/bin/t3pt-bugzoo" ]] || { echo "FAIL: the demo shop program is missing"; exit 1; }
+OLD="$TMP/old/t3pt-${VER}-${TARGET}"
+mkdir -p "$TMP/old" && cp -r "$TMP/src/t3pt-${VER}-${TARGET}" "$OLD" && rm "$OLD/bin/t3pt-bugzoo"
+cp "$ROOT_DIR/scripts/install.sh" "$OLD/install.sh"
+bash "$OLD/install.sh" --no-service --prefix "$TMP/prefix1a" >/dev/null
+[[ -x "$TMP/prefix1a/bin/t3pt" && ! -e "$TMP/prefix1a/bin/t3pt-bugzoo" ]] || { echo "FAIL: an older release does not install"; exit 1; }
+echo "PASS: installs with and without the demo shop program"
 
 # 1b. An unpacked download installs itself, without fetching anything
 UNPACKED="$TMP/unpacked/t3pt-${VER}-${TARGET}"

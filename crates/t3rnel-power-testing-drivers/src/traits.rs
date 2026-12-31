@@ -140,26 +140,6 @@ pub struct Snapshot {
     pub head: Option<PageHead>,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::PageHead;
-
-    #[test]
-    fn a_head_is_read_from_each_shape_a_tool_prints() {
-        let head = r#"{"lang":"en","description":"Jobs"}"#;
-        let wanted = PageHead::from_tool_text(head).unwrap();
-        assert_eq!(wanted.description.as_deref(), Some("Jobs"));
-        let wrapped_text = serde_json::json!({ "result": head }).to_string();
-        let wrapped_object = format!(r#"{{"result":{head}}}"#);
-        let prose = format!("### Result\n{head}\n### Ran code\n```js\nawait page.evaluate('() => {{}}')\n```");
-        for text in [wrapped_text, wrapped_object, prose] {
-            assert_eq!(PageHead::from_tool_text(&text).as_ref(), Some(&wanted), "{text}");
-        }
-        // Another tool's answer is not an empty head.
-        assert_eq!(PageHead::from_tool_text(r#"{"headings":[]}"#), None);
-        assert_eq!(PageHead::from_tool_text("no result"), None);
-    }
-}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FailedRequest {
@@ -303,5 +283,26 @@ impl DriverError {
     /// nothing about the system under test.
     pub fn is_connection_lost(&self) -> bool {
         matches!(self, Self::Closed | Self::Transport(_) | Self::Unavailable(_))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::PageHead;
+
+    #[test]
+    fn a_head_is_read_from_each_shape_a_tool_prints() {
+        let head = r#"{"lang":"en","description":"Jobs"}"#;
+        let wanted = PageHead::from_tool_text(head).unwrap();
+        assert_eq!(wanted.description.as_deref(), Some("Jobs"));
+        let wrapped_text = serde_json::json!({ "result": head }).to_string();
+        let wrapped_object = format!(r#"{{"result":{head}}}"#);
+        let prose = format!("### Result\n{head}\n### Ran code\n```js\nawait page.evaluate('() => {{}}')\n```");
+        for text in [wrapped_text, wrapped_object, prose] {
+            assert_eq!(PageHead::from_tool_text(&text).as_ref(), Some(&wanted), "{text}");
+        }
+        // Another tool's answer is not an empty head.
+        assert_eq!(PageHead::from_tool_text(r#"{"headings":[]}"#), None);
+        assert_eq!(PageHead::from_tool_text("no result"), None);
     }
 }

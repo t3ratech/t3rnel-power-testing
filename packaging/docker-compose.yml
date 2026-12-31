@@ -17,7 +17,7 @@ services:
       retries: 10
 
   server:
-    image: ghcr.io/t3ratech/t3pt:${T3PT_VERSION:-0.1.8}
+    image: ghcr.io/t3ratech/t3pt:${T3PT_VERSION:-0.1.9}
     restart: unless-stopped
     depends_on:
       postgres:
@@ -29,6 +29,9 @@ services:
       T3PT_VAULT_MASTER_KEY: ${T3PT_VAULT_MASTER_KEY:?Set T3PT_VAULT_MASTER_KEY}
       T3PT_LLM_API_KEY: ${T3PT_LLM_API_KEY:-}
       T3PT_LLM_BASE_URL: ${T3PT_LLM_BASE_URL:-https://api.openai.com/v1}
+      T3PT_MODEL_FAST: ${T3PT_MODEL_FAST:-}
+      T3PT_MODEL_REASONING: ${T3PT_MODEL_REASONING:-}
+      T3PT_MODEL_VISION: ${T3PT_MODEL_VISION:-}
     ports:
       - "127.0.0.1:8080:8080"
     healthcheck:
@@ -48,7 +51,7 @@ services:
       - ALL
 
   worker:
-    image: ghcr.io/t3ratech/t3pt:${T3PT_VERSION:-0.1.8}
+    image: ghcr.io/t3ratech/t3pt:${T3PT_VERSION:-0.1.9}
     restart: unless-stopped
     entrypoint: ["/usr/local/bin/t3pt-worker"]
     depends_on:
@@ -59,6 +62,9 @@ services:
       T3PT_VAULT_MASTER_KEY: ${T3PT_VAULT_MASTER_KEY:?Set T3PT_VAULT_MASTER_KEY}
       T3PT_LLM_API_KEY: ${T3PT_LLM_API_KEY:-}
       T3PT_LLM_BASE_URL: ${T3PT_LLM_BASE_URL:-https://api.openai.com/v1}
+      T3PT_MODEL_FAST: ${T3PT_MODEL_FAST:-}
+      T3PT_MODEL_REASONING: ${T3PT_MODEL_REASONING:-}
+      T3PT_MODEL_VISION: ${T3PT_MODEL_VISION:-}
     volumes:
       - t3pt_data:/var/lib/t3pt
     tmpfs:

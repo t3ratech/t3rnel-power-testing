@@ -2,7 +2,7 @@
   "manifest_version": "0.2",
   "name": "t3pt",
   "display_name": "T3rnel Power Testing",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "Autonomous multi-agent quality verification over REST/SSE and MCP.",
   "author": {
     "name": "T3ratech",

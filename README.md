@@ -19,7 +19,7 @@ The installer checks the SHA-512 of the download and its signature, with [minisi
 | With | How |
 |---|---|
 | Homebrew on Linux | `brew install t3ratech/tap/t3pt` |
-| Docker, one command (from 0.1.9) | `t3pt up` starts the engine, its database and a demo shop with planted faults, with secrets made on your machine. With `T3PT_LLM_API_KEY` set it also tests the shop and tells you what it found |
+| Docker, one command (from 0.1.9) | `t3pt up` starts the engine, its database and a demo shop with planted faults, with secrets made on your machine. With `T3PT_LLM_API_KEY` set it also tests the shop and tells you what it found. For another provider than OpenAI also set `T3PT_LLM_BASE_URL`, `T3PT_MODEL_FAST`, `T3PT_MODEL_REASONING` and `T3PT_MODEL_VISION` |
 | Docker, with your own secrets | Set `T3PT_PG_PASSWORD`, `T3PT_API_TOKEN` and `T3PT_VAULT_MASTER_KEY`, then `docker compose -f packaging/docker-compose.yml up -d` |
 | Kubernetes | `helm install t3pt oci://ghcr.io/t3ratech/charts/t3pt`, with a secret named `t3pt-secrets` that holds `DATABASE_URL`, `T3PT_API_TOKEN` and `T3PT_VAULT_MASTER_KEY` |
 | A network without internet | Run `scripts/offline-bundle.sh <version>` where there is internet, carry the file across, unpack it and run `./start.sh` with the same three settings as Docker. Point `T3PT_LLM_BASE_URL` at a model inside your network |

@@ -103,7 +103,7 @@ pub async fn up(home: &Path) -> Result<()> {
     println!("The engine is running at {API}. Its secrets are in {}.", dir.join(".env").display());
     let model = std::env::var("T3PT_LLM_API_KEY").ok().filter(|v| !v.is_empty()).or_else(|| value(&env, "T3PT_LLM_API_KEY").map(String::from));
     if model.is_none() {
-        println!("Testing needs a language model. Set T3PT_LLM_API_KEY (and T3PT_LLM_BASE_URL for another provider) and run `t3pt up` again.");
+        println!("Testing needs a language model. Set T3PT_LLM_API_KEY and run `t3pt up` again. For another provider than OpenAI also set T3PT_LLM_BASE_URL, T3PT_MODEL_FAST, T3PT_MODEL_REASONING and T3PT_MODEL_VISION.");
         return Ok(());
     }
     let c = Client { base: API.into(), token: Some(token.to_string()), http: reqwest::Client::new() };
@@ -145,6 +145,10 @@ mod tests {
         let demo = std::fs::read_to_string(tmp.path().join("docker-compose.demo.yml")).unwrap();
         assert!(demo.contains("t3pt-bugzoo") && demo.contains("4700") && !demo.contains("ports:"), "the faulty shop is not published");
         assert!(std::fs::read_to_string(tmp.path().join("docker-compose.yml")).unwrap().contains("postgres:"));
+        let compose = std::fs::read_to_string(tmp.path().join("docker-compose.yml")).unwrap();
+        for name in ["T3PT_MODEL_FAST", "T3PT_MODEL_REASONING", "T3PT_MODEL_VISION"] {
+            assert_eq!(compose.matches(&format!("{name}: ${{{name}:-}}")).count(), 2, "{name} reaches the server and the worker");
+        }
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
