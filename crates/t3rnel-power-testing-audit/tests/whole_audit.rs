@@ -1,5 +1,8 @@
 //! Whole audits: a real Chrome, sites on this machine with planted problems, and a service that writes down every call.
 //! The sites are named `*.test`; the address rule that lets the audit reach them can only be set from code.
+//!
+//! Chrome keeps its sandbox here, as in production, so these tests cannot run in a container that forbids user namespaces.
+//! There, build with `cargo test -p t3rnel-power-testing-audit --test whole_audit --no-run` and start the printed program outside.
 
 use axum::body::Bytes;
 use axum::extract::{Path, State};
