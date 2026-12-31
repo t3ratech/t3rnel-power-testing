@@ -36,6 +36,8 @@ cargo run --release -p t3pt-audit -- check https://example.com
 
 The options and the limits it keeps to are in the [CLI reference](docs/cli-reference.md#t3pt-audit).
 
+`t3pt-audit extension <dir> --headed` does the same for an unpacked browser extension: it reads the manifest, loads the extension into Chrome and opens each of its pages.
+
 ## See findings in your editor
 
 | Editor | How |

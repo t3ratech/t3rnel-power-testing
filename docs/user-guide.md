@@ -38,3 +38,13 @@ Batch size is `T3PT_VERIFY_BATCH` (default 5) and batches per cycle `T3PT_VERIFY
 ## 3. MCP Host Integration
 
 Start `t3pt-mcp` over stdio from Claude Code, Gemini CLI, Codex, Cursor, or VS Code using the manifests under `packaging/hosts/`. Export `T3PT_API` and `T3PT_TOKEN` (or store `~/.t3pt/session.token`), and optionally set `T3PT_MCP_READ_ONLY=1` for read-only inspection sessions.
+
+## 4. Verdict doctrine
+
+Platform verdicts follow the same outcome-first doctrine as any serious test
+suite: a run is evidence only when its findings carry artefacts a person can
+open (screenshots, traces, response bodies, database read-backs). A green gate
+with no artefacts is a hypothesis, not a pass; a reported defect is reproduced
+by hand before it is trusted. When this platform is driven by an external
+recursive-testing harness, the harness's reproductions and automated gates are
+the authority — platform findings feed the ledger, they do not close it.

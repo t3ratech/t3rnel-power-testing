@@ -1,4 +1,5 @@
-//! `t3pt-audit check <url>` looks at one website and prints what is wrong with it. `t3pt-audit serve` does the same
+//! `t3pt-audit check <url>` looks at one website and prints what is wrong with it, `t3pt-audit extension <dir>` does it
+//! for an unpacked browser extension, and `t3pt-audit serve` audits websites
 //! for jobs from a service.
 
 use anyhow::Context;
@@ -7,6 +8,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
 use t3rnel_power_testing_audit::service::{serve, Service};
+use t3rnel_power_testing_audit::extension;
 use t3rnel_power_testing_audit::{find_chrome, run, AddressPolicy, Job, Options, Problem, Reporter, State};
 
 #[derive(Parser)]
@@ -42,6 +44,17 @@ enum Command {
         /// Save the pictures here, named after the check
         #[arg(long)]
         pictures: Option<PathBuf>,
+    },
+    /// Check an unpacked browser extension: its manifest, and each of its pages opened in Chrome
+    Extension {
+        /// The folder that holds manifest.json
+        dir: PathBuf,
+        /// Show the browser window
+        #[arg(long)]
+        headed: bool,
+        /// Print the report as JSON
+        #[arg(long)]
+        json: bool,
     },
     /// Take jobs from a service, one at a time. The key comes from T3PT_AUDIT_KEY
     Serve {
@@ -149,6 +162,20 @@ async fn main() -> anyhow::Result<ExitCode> {
                 }
             }
             Ok(if finish.state == State::Done { ExitCode::SUCCESS } else { ExitCode::FAILURE })
+        }
+        Command::Extension { dir, headed, json } => {
+            let report = extension::audit(&dir, &extension::Options { chrome: options.chrome, headed }).await?;
+            if json {
+                println!("{}", serde_json::to_string(&report)?);
+            } else {
+                println!("{} {}: {} pages opened", report.name, report.version, report.pages.len());
+                for f in &report.findings {
+                    println!("[{}] {}  {}: {}", f.severity.as_str(), f.check, f.place, f.detail);
+                }
+                println!("{} findings", report.findings.len());
+            }
+            let clean = report.findings.iter().all(|f| f.severity.as_str() == "low");
+            Ok(if clean { ExitCode::SUCCESS } else { ExitCode::FAILURE })
         }
         Command::Serve { service, every, worker } => {
             let key = std::env::var("T3PT_AUDIT_KEY").context("T3PT_AUDIT_KEY is not set")?;

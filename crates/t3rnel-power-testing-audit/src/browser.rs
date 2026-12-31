@@ -20,7 +20,7 @@ use tokio::process::{Child, Command};
 use tokio::sync::mpsc;
 use url::Url;
 
-const PROBE: &str = include_str!("probe.js");
+pub(crate) const PROBE: &str = include_str!("probe.js");
 pub const MAX_PICTURE: usize = 200_000;
 /// A page may send its visitor on this many times before we stop following.
 const MAX_MOVES: usize = 4;
@@ -602,7 +602,7 @@ pub fn user_agent(major: &str, screen: Screen) -> String {
     )
 }
 
-async fn evaluate<T: DeserializeOwned + Default>(cdp: &Cdp, session: &str, method: &str, params: Value) -> Result<T, CdpError> {
+pub(crate) async fn evaluate<T: DeserializeOwned + Default>(cdp: &Cdp, session: &str, method: &str, params: Value) -> Result<T, CdpError> {
     let mut answer = cdp.call_within(Duration::from_secs(20), session, method, params).await?;
     if let Some(e) = answer.get("exceptionDetails") {
         let why = e["exception"]["description"].as_str().or(e["text"].as_str()).unwrap_or("script error");
@@ -616,7 +616,7 @@ async fn evaluate<T: DeserializeOwned + Default>(cdp: &Cdp, session: &str, metho
 }
 
 /// Role and DOM node of every control that has no name in Chrome's accessibility tree.
-fn nameless_nodes(tree: &Value) -> Vec<(String, u64)> {
+pub(crate) fn nameless_nodes(tree: &Value) -> Vec<(String, u64)> {
     const ROLES: &[&str] = &[
         "button", "link", "textbox", "searchbox", "combobox", "checkbox", "radio", "listbox", "spinbutton", "slider", "switch",
     ];

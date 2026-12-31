@@ -9,6 +9,7 @@ pub mod audit;
 mod board;
 mod browser;
 mod cdp;
+pub mod extension;
 mod facts;
 mod judge;
 mod links;
