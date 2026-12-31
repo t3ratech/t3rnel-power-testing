@@ -31,3 +31,21 @@ size a person sees it, with its script errors, nameless controls and sideways sc
 - Do not let tests use up licence activations, send real messages or charge real money.
 - Fixtures that fake a backend by host name go stale when the product moves to a new host: the test then talks to
   the real service, or to nothing. Assert that the fake was called.
+
+## Call every feature once, in every browser
+
+Unit fakes accept what a real browser refuses. One sweep that calls each feature with no arguments, and sorts the
+answers into works, refused for a stated reason, and broken, finds what a green unit suite hides:
+
+- Firefox has no debugger API, so a fallback through `scripting.executeScript` carries the feature. It must `await`
+  what the page returns: Firefox refuses a result holding a promise or a function, Chrome silently returns `{}`.
+- `Emulation.setUserAgentOverride` needs `userAgent` even to remove the override (send an empty string).
+- A screen recording stopped immediately after its start has no frame yet; wait for the first one.
+- Each browser words a failed request differently ("Failed to fetch", "NetworkError when attempting to fetch
+  resource"). Show your own message, and decide "offline or refused" by the error's type, not its text: a timeout
+  is not a `TypeError`, and treating it as a refusal can delete data the user cannot get again.
+
+## Keep the display alive
+
+A nested display shown as a window can be closed by whoever is at the machine. Check it before each suite and stop
+with a clear message; otherwise every later suite fails with errors that look like product faults.
