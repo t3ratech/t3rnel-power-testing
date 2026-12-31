@@ -246,6 +246,7 @@ impl SurfaceDriver for AdbDriver {
             console_errors: vec![],
             failed_requests: vec![],
             build: None,
+            head: None,
         })
     }
 
@@ -454,7 +455,7 @@ fn parse_uiautomator(xml: &str) -> Vec<Element> {
             kind,
             role: None,
             name,
-            value: attr("password").map(|_| "•••".into()),
+            value: (attr("password").as_deref() == Some("true")).then(|| "•••".into()),
             placeholder: None,
             href: if rid.is_empty() { None } else { Some(rid) },
             selector: None,
@@ -573,6 +574,16 @@ mod tests {
         assert_eq!(current_activity(&with_decl), "com.example.shop");
         assert_eq!(current_activity("<hierarchy/>"), "");
         assert!(text_digest(xml).contains("Checkout"));
+    }
+
+    // uiautomator writes password="false" on every ordinary node.
+    #[test]
+    fn only_password_nodes_are_masked() {
+        let els = parse_uiautomator(
+            r#"<hierarchy><node text="Checkout" class="android.widget.Button" password="false" bounds="[0,0][9,9]"/><node text="••••••" class="android.widget.EditText" password="true" bounds="[0,9][9,18]"/></hierarchy>"#,
+        );
+        assert_eq!(els[0].value, None);
+        assert_eq!(els[1].value.as_deref(), Some("•••"));
     }
 
     #[test]

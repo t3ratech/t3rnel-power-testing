@@ -14,7 +14,7 @@ pub use t3rnel_power_testing_drivers::{
     probe_environment, run_scanner, scanner_registry, to_core_findings, ActResult, AdbDriver,
     ArtemisDriver, Bounds, BoxedDriver, BridgeSpec, Capabilities, CdpDriver, DriverAction,
     DriverDiagnostic, DriverError, Element, FailedRequest, FlutterWebDriver, HttpHarness,
-    HttpResponse, McpClient, McpError, PlaywrightMcpDriver, RequestRecord, RequestSpec,
+    HttpResponse, McpClient, McpError, PageHead, PlaywrightMcpDriver, RequestRecord, RequestSpec,
     ScannerExecution, ScannerFinding, ScannerKind, ScannerRequest, ScrollDir,
     SessionBridgeDriver, SessionSpec, Snapshot, SurfaceDriver,
 };

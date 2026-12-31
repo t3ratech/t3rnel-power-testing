@@ -227,6 +227,7 @@ impl PlaywrightMcpDriver {
         }
 
         self.last_elements = elements.clone();
+
         Snapshot {
             url,
             title,
@@ -236,6 +237,7 @@ impl PlaywrightMcpDriver {
             console_errors,
             failed_requests,
             build: dom_summary,
+            head: None,
         }
     }
 }
@@ -319,7 +321,16 @@ impl SurfaceDriver for PlaywrightMcpDriver {
         let res = self.call("browser_snapshot", json!({})).await?;
         res.require_ok().map_err(DriverError::from)?;
         let (console_errors, failed_requests, dom_summary) = self.collect_telemetry().await;
-        Ok(self.parse_playwright_snapshot(res, console_errors, failed_requests, dom_summary))
+        let mut snap = self.parse_playwright_snapshot(res, console_errors, failed_requests, dom_summary);
+        if self.has_tool("browser_evaluate") {
+            if let Ok(r) = self
+                .call("browser_evaluate", json!({ "function": format!("() => {PAGE_HEAD_JS}") }))
+                .await
+            {
+                snap.head = PageHead::from_tool_text(&r.text);
+            }
+        }
+        Ok(snap)
     }
 
     async fn act(&mut self, action: DriverAction) -> Result<ActResult, DriverError> {

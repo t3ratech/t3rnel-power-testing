@@ -83,6 +83,13 @@ fn synthesize_dom_artefact_emits_structured_html_and_headings() {
         console_errors: vec![],
         failed_requests: vec![],
         build: None,
+        head: Some(t3rnel_power_testing_gateway::PageHead {
+            lang: "en".into(),
+            description: Some("Jobs near you".into()),
+            og_title: None,
+            og_description: None,
+            canonical: None,
+        }),
     };
     let (headings, landmarks) = extract_headings_and_landmarks(&snap);
     assert_eq!(headings, vec!["Provider Dashboard"]);
@@ -90,6 +97,8 @@ fn synthesize_dom_artefact_emits_structured_html_and_headings() {
 
     let dom = synthesize_dom_artefact(&snap);
     assert!(dom.contains("<html lang=\"en\">"));
+    assert!(dom.contains("<meta name=\"description\" content=\"Jobs near you\">"), "{dom}");
+    assert!(!dom.contains("og:title"), "nothing the page did not declare: {dom}");
     assert!(dom.contains("<title>Provider Dashboard</title>"));
     assert!(dom.contains("<main role=\"main\">"));
     assert!(dom.contains("<button aria-label=\"Save\">Save</button>"));
@@ -101,6 +110,47 @@ fn synthesize_dom_artefact_emits_structured_html_and_headings() {
     let dom = synthesize_dom_artefact(&snap);
     assert!(dom.contains("<h2>Jobs</h2>"));
     assert!(!dom.contains("<h1>Provider Dashboard</h1>"), "{dom}");
+}
+
+// A canvas app's words arrive as text and status elements; dropping them hid a privacy link from the checks.
+#[test]
+fn synthesize_dom_artefact_keeps_plain_text_and_messages() {
+    use t3rnel_power_testing_gateway::{Element, Snapshot};
+    let element = |role: &str, name: &str| Element {
+        reference: "h0".into(),
+        kind: "text".into(),
+        role: Some(role.into()),
+        name: name.into(),
+        value: None,
+        placeholder: None,
+        href: None,
+        selector: None,
+        state: None,
+        bounds: None,
+        enabled: true,
+        visible: true,
+    };
+    let snap = Snapshot {
+        url: "https://example.test/".into(),
+        title: "App".into(),
+        text_digest: String::new(),
+        elements: vec![element("text", "Read our Privacy Policy"), element("status", "Saved <ok>")],
+        a11y_tree: None,
+        console_errors: vec![],
+        failed_requests: vec![],
+        build: None,
+        head: None,
+    };
+    let dom = synthesize_dom_artefact(&snap);
+    assert!(dom.contains("<p>Read our Privacy Policy</p>"), "{dom}");
+    assert!(dom.contains("<html data-head=\"unseen\">"), "{dom}");
+
+    // A link the driver gave no address for is not written as an empty one.
+    let mut linked = snap;
+    linked.elements = vec![element("link", "Pricing"), element("status", "Saved <ok>")];
+    let dom = synthesize_dom_artefact(&linked);
+    assert!(dom.contains("<a>Pricing</a>"), "{dom}");
+    assert!(dom.contains("<p role=\"status\">Saved &lt;ok&gt;</p>"), "{dom}");
 }
 
 #[test]

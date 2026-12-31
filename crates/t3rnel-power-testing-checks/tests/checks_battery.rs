@@ -73,3 +73,31 @@ fn deterministic_checks_cover_all_catalogue_families() {
         );
     }
 }
+
+#[test]
+fn ordinary_words_about_the_future_are_not_placeholder_text() {
+    let defs = catalogue();
+    let def = defs.iter().find(|d| d.id.0 == "PRES-002").expect("PRES-002 is in the catalogue");
+    let verdict = |words: &str| {
+        let mut ctx = CheckContext::new();
+        ctx.artefacts.insert("dom_compressed".into(), format!("<html><body><p>{words}</p></body></html>"));
+        run_check(def, &ctx).verdict
+    };
+    assert_ne!(verdict("More payment methods are coming soon"), ClaimVerdict::Violated);
+    assert_eq!(verdict("Lorem ipsum dolor sit amet"), ClaimVerdict::Violated);
+}
+
+#[test]
+fn what_lives_in_an_unread_head_is_not_judged() {
+    let mut ctx = CheckContext::new();
+    ctx.artefacts.insert(
+        "dom_compressed".into(),
+        r#"<html data-head="unseen"><head><title>App</title></head><body><main><h1>App</h1></main></body></html>"#.into(),
+    );
+    let defs = catalogue();
+    for id in ["SEO-001", "SEO-002", "SEO-003", "A11Y-007"] {
+        let def = defs.iter().find(|d| d.id.0 == id).unwrap();
+        let res = run_check(def, &ctx);
+        assert_eq!(res.verdict, ClaimVerdict::Untestable, "{id}: {}", res.detail);
+    }
+}

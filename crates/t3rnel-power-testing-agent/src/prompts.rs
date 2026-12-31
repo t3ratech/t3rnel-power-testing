@@ -188,9 +188,10 @@ pub fn system_prompt_over(
     let role_body = render(role_src, &v);
     format!(
         "{constitution}\n\n---\n\n{role_body}\n\nOUTPUT CONTRACT: produce only the JSON required by \
-         {} via the finish tool. No prose outside it.\n\nAVAILABLE TOOLS: {}",
+         {} via the finish tool. No prose outside it.\n\nAVAILABLE TOOLS: {}\n\nTODAY'S DATE: {} (UTC)",
         val(&v.schema),
-        val(&v.tools)
+        val(&v.tools),
+        chrono::Utc::now().format("%Y-%m-%d")
     )
 }
 
@@ -378,6 +379,18 @@ pub fn eval_prompt(subject: &str, body: &str) -> EvalReport {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // A model that is not told the date takes its training date for today.
+    #[test]
+    fn every_prompt_says_what_day_it_is() {
+        let before = chrono::Utc::now().format("%Y-%m-%d").to_string();
+        let out = system_prompt(AgentRole::Conductor, &[], &fixture_vars());
+        let after = chrono::Utc::now().format("%Y-%m-%d").to_string();
+        assert!(
+            [before, after].iter().any(|day| out.contains(&format!("TODAY'S DATE: {day} (UTC)"))),
+            "{out}"
+        );
+    }
 
     #[test]
     fn seed_prompts_render_clean() {

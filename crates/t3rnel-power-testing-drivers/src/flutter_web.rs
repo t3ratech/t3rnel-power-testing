@@ -334,6 +334,7 @@ mod tests {
             console_errors: vec![],
             failed_requests: vec![],
             build: None,
+            head: None,
         }
     }
 

@@ -1,6 +1,6 @@
 //! What is kept of a page: its headings, landmarks and a compressed copy.
 
-use t3rnel_power_testing_gateway::{Element, Snapshot};
+use t3rnel_power_testing_gateway::{Element, PageHead, Snapshot};
 
 fn escape_html(s: &str) -> String {
     s.replace('&', "&amp;")
@@ -46,10 +46,19 @@ pub fn extract_headings_and_landmarks(snap: &Snapshot) -> (Vec<String>, Vec<Stri
 
 pub fn synthesize_dom_artefact(snap: &Snapshot) -> String {
     let title = snap.title.trim();
-    let mut out = format!(
-        "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>{}</title></head><body><main role=\"main\">",
+    let mut out = match &snap.head {
+        Some(head) => format!(
+            "<!DOCTYPE html><html lang=\"{}\"><head><meta charset=\"utf-8\">{}",
+            escape_html(&head.lang),
+            head_tags(head)
+        ),
+        // Nobody read the head, so the checks that judge it must be able to tell.
+        None => "<!DOCTYPE html><html data-head=\"unseen\"><head><meta charset=\"utf-8\">".to_string(),
+    };
+    out.push_str(&format!(
+        "<title>{}</title></head><body><main role=\"main\">",
         escape_html(if title.is_empty() { "Untitled" } else { title })
-    );
+    ));
     // The title stands in for a heading only when the driver reported none.
     let has_heading = snap.elements.iter().any(|e| e.role.as_deref() == Some("heading"));
     if !has_heading && !title.is_empty() {
@@ -64,6 +73,27 @@ pub fn synthesize_dom_artefact(snap: &Snapshot) -> String {
     out
 }
 
+fn head_tags(head: &PageHead) -> String {
+    let meta = |key: &str, name: &str, content: &Option<String>| {
+        content
+            .as_deref()
+            .map(|c| format!("<meta {key}=\"{name}\" content=\"{}\">", escape_html(c)))
+            .unwrap_or_default()
+    };
+    let canonical = head
+        .canonical
+        .as_deref()
+        .map(|href| format!("<link rel=\"canonical\" href=\"{}\">", escape_html(href)))
+        .unwrap_or_default();
+    [
+        meta("name", "description", &head.description),
+        meta("property", "og:title", &head.og_title),
+        meta("property", "og:description", &head.og_description),
+        canonical,
+    ]
+    .concat()
+}
+
 fn element_html(el: &Element) -> String {
     let role = el.role.as_deref().unwrap_or("").to_ascii_lowercase();
     let kind = el.kind.to_ascii_lowercase();
@@ -72,8 +102,14 @@ fn element_html(el: &Element) -> String {
     if role == "heading" || matches!(kind.as_str(), "h1" | "h2" | "h3" | "heading") {
         let tag = if kind == "h2" { "h2" } else { "h1" };
         format!("<{tag}>{name}</{tag}>")
+    } else if role == "text" {
+        format!("<p>{name}</p>")
+    } else if role == "status" {
+        format!("<p role=\"status\">{name}</p>")
     } else if kind == "a" || role == "link" || el.href.is_some() {
-        format!("<a href=\"{}\">{name}</a>", escape_html(el.href.as_deref().unwrap_or("#")))
+        // A driver that reports no address has not seen an empty one.
+        let href = el.href.as_deref().map(|h| format!(" href=\"{}\"", escape_html(h))).unwrap_or_default();
+        format!("<a{href}>{name}</a>")
     } else if matches!(kind.as_str(), "input" | "textarea" | "select")
         || matches!(role.as_str(), "textbox" | "searchbox" | "combobox")
     {

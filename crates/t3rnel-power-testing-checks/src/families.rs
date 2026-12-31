@@ -118,7 +118,7 @@ pub fn pres_placeholder_text(def: &CheckDef, ctx: &CheckContext) -> CheckResult 
         return CheckResult::untestable(&def.id, "dom_compressed missing");
     };
     let lower = dom.to_ascii_lowercase();
-    for marker in ["lorem ipsum", "[object object]", "undefined", "todo:", "coming soon"] {
+    for marker in ["lorem ipsum", "[object object]", "undefined", "todo:"] {
         if lower.contains(marker) {
             return CheckResult::fail(
                 &def.id,
@@ -378,10 +378,19 @@ pub fn a11y_heading_order(def: &CheckDef, ctx: &CheckContext) -> CheckResult {
     CheckResult::pass(&def.id, "heading hierarchy valid")
 }
 
+/// The page under test says when nobody read its head; what lives there cannot be judged then.
+fn head_unseen(def: &CheckDef, dom: &str) -> Option<CheckResult> {
+    dom.contains("data-head=\"unseen\"")
+        .then(|| CheckResult::untestable(&def.id, "the driver did not read the page's head"))
+}
+
 pub fn a11y_lang_attr(def: &CheckDef, ctx: &CheckContext) -> CheckResult {
     let Some(dom) = ctx.artefact_text("dom_compressed") else {
         return CheckResult::untestable(&def.id, "dom_compressed artefact missing");
     };
+    if let Some(unseen) = head_unseen(def, dom) {
+        return unseen;
+    }
     if let Some(idx) = dom.find("<html") {
         let end = dom[idx..].find('>').map(|e| idx + e).unwrap_or(dom.len());
         let open = &dom[idx..end];
@@ -456,6 +465,9 @@ pub fn seo_meta_description(def: &CheckDef, ctx: &CheckContext) -> CheckResult {
     let Some(dom) = ctx.artefact_text("dom_compressed") else {
         return CheckResult::untestable(&def.id, "dom_compressed missing");
     };
+    if let Some(unseen) = head_unseen(def, dom) {
+        return unseen;
+    }
     let low = dom.to_ascii_lowercase();
     if low.contains("name=\"description\"") || low.contains("name='description'") {
         CheckResult::pass(&def.id, "meta description present")
@@ -468,6 +480,9 @@ pub fn seo_opengraph(def: &CheckDef, ctx: &CheckContext) -> CheckResult {
     let Some(dom) = ctx.artefact_text("dom_compressed") else {
         return CheckResult::untestable(&def.id, "dom_compressed missing");
     };
+    if let Some(unseen) = head_unseen(def, dom) {
+        return unseen;
+    }
     let low = dom.to_ascii_lowercase();
     if low.contains("og:title") && low.contains("og:description") {
         CheckResult::pass(&def.id, "og:title and og:description present")
@@ -480,6 +495,9 @@ pub fn seo_canonical(def: &CheckDef, ctx: &CheckContext) -> CheckResult {
     let Some(dom) = ctx.artefact_text("dom_compressed") else {
         return CheckResult::untestable(&def.id, "dom_compressed missing");
     };
+    if let Some(unseen) = head_unseen(def, dom) {
+        return unseen;
+    }
     if dom.contains("rel=\"canonical\"") && dom.contains("localhost") {
         return CheckResult::fail(&def.id, "canonical URL points to localhost", Value::Null);
     }

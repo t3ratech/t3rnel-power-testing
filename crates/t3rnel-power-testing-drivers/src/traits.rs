@@ -85,6 +85,40 @@ pub struct Bounds {
     pub height: f64,
 }
 
+/// What the page declares about itself. A snapshot without it means nobody read the head, which
+/// is not the same as a page that declares nothing.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct PageHead {
+    /// Required, so an answer of some other shape is not taken for an empty head.
+    pub lang: String,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub og_title: Option<String>,
+    #[serde(default)]
+    pub og_description: Option<String>,
+    #[serde(default)]
+    pub canonical: Option<String>,
+}
+
+/// The expression that reads a [`PageHead`] from the document.
+pub const PAGE_HEAD_JS: &str = "(() => { const content = q => document.querySelector(q)?.getAttribute('content') || null; return { lang: document.documentElement.getAttribute('lang') || '', description: content('meta[name=\"description\" i]'), og_title: content('meta[property=\"og:title\"]'), og_description: content('meta[property=\"og:description\"]'), canonical: document.querySelector('link[rel=\"canonical\"]')?.getAttribute('href') || null }; })()";
+
+impl PageHead {
+    /// Reads what an evaluate tool printed: the object itself, one wrapped as `{"result": …}`, or
+    /// one inside the tool's own prose.
+    pub fn from_tool_text(text: &str) -> Option<Self> {
+        let start = text.find('{')?;
+        let value: serde_json::Value =
+            serde_json::Deserializer::from_str(&text[start..]).into_iter().next()?.ok()?;
+        match value.get("result") {
+            Some(serde_json::Value::String(inner)) => serde_json::from_str(inner).ok(),
+            Some(inner) => serde_json::from_value(inner.clone()).ok(),
+            None => serde_json::from_value(value).ok(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Snapshot {
     pub url: String,
@@ -102,6 +136,29 @@ pub struct Snapshot {
     pub failed_requests: Vec<FailedRequest>,
     #[serde(default)]
     pub build: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub head: Option<PageHead>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::PageHead;
+
+    #[test]
+    fn a_head_is_read_from_each_shape_a_tool_prints() {
+        let head = r#"{"lang":"en","description":"Jobs"}"#;
+        let wanted = PageHead::from_tool_text(head).unwrap();
+        assert_eq!(wanted.description.as_deref(), Some("Jobs"));
+        let wrapped_text = serde_json::json!({ "result": head }).to_string();
+        let wrapped_object = format!(r#"{{"result":{head}}}"#);
+        let prose = format!("### Result\n{head}\n### Ran code\n```js\nawait page.evaluate('() => {{}}')\n```");
+        for text in [wrapped_text, wrapped_object, prose] {
+            assert_eq!(PageHead::from_tool_text(&text).as_ref(), Some(&wanted), "{text}");
+        }
+        // Another tool's answer is not an empty head.
+        assert_eq!(PageHead::from_tool_text(r#"{"headings":[]}"#), None);
+        assert_eq!(PageHead::from_tool_text("no result"), None);
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

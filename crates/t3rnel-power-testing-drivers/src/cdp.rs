@@ -112,6 +112,16 @@ impl CdpDriver {
                 }),
             )
             .await?;
+        // A script that throws is a failed action, not an empty answer.
+        if let Some(thrown) = res.get("exceptionDetails") {
+            let said = thrown
+                .pointer("/exception/description")
+                .or_else(|| thrown.pointer("/exception/value"))
+                .or_else(|| thrown.get("text"))
+                .and_then(Value::as_str)
+                .unwrap_or("the script threw");
+            return Err(DriverError::Tool(said.to_string()));
+        }
         Ok(res
             .pointer("/result/value")
             .cloned()
@@ -202,6 +212,26 @@ impl SurfaceDriver for CdpDriver {
 
     async fn snapshot(&mut self) -> Result<Snapshot, DriverError> {
         let js = r#"(() => {
+            const flat = (s) => (s || '').replace(/\s+/g, ' ').trim();
+            // The name a screen reader would give: what labels it, else its words or its picture.
+            const nameOf = (el) => {
+                const referred = flat((el.getAttribute('aria-labelledby') || '').split(/\s+/)
+                    .map((id) => (id && document.getElementById(id)?.textContent) || '').join(' '));
+                const given = referred || flat(el.getAttribute('aria-label'));
+                if (given) return given;
+                const field = el.matches('input,select,textarea');
+                const own = field
+                    ? flat(Array.from(el.labels || []).map((l) => l.textContent).join(' '))
+                        || (['submit', 'button', 'reset'].includes(el.type) ? flat(el.value) : '')
+                    : flat(el.innerText);
+                if (own) return own;
+                const picture = [el, ...(field ? [] : el.querySelectorAll('img[alt],[aria-label],svg>title'))]
+                    .map((p) => flat(p.getAttribute('alt') || p.getAttribute('aria-label') || (p === el ? '' : p.textContent)))
+                    .find(Boolean);
+                return picture || flat(el.getAttribute('title')) || flat(el.getAttribute('placeholder')) || flat(el.name);
+            };
+            // Refs from the last snapshot would otherwise point at two elements.
+            document.querySelectorAll('[data-t3pt-ref]').forEach((el) => el.removeAttribute('data-t3pt-ref'));
             const els = Array.from(document.querySelectorAll('a,button,input,select,textarea,[role="button"]')).slice(0, 120).map((el, i) => {
                 const r = el.getBoundingClientRect();
                 el.setAttribute('data-t3pt-ref', 'e' + i);
@@ -209,8 +239,8 @@ impl SurfaceDriver for CdpDriver {
                     ref: 'e' + i,
                     type: el.tagName.toLowerCase(),
                     role: el.getAttribute('role'),
-                    name: (el.innerText || el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.name || '').trim().slice(0, 120),
-                    value: el.value || null,
+                    name: nameOf(el).slice(0, 120),
+                    value: el.type === 'password' ? null : el.value || null,
                     href: el.getAttribute('href'),
                     bounds: { x: r.x, y: r.y, width: r.width, height: r.height },
                     enabled: !el.disabled,
@@ -226,6 +256,7 @@ impl SurfaceDriver for CdpDriver {
         })()"#;
 
         let data = self.eval_json(js).await?;
+        let head = serde_json::from_value(self.eval_json(PAGE_HEAD_JS).await?).ok();
         let mut elements = Vec::new();
         if let Some(arr) = data.get("elements").and_then(|e| e.as_array()) {
             for e in arr {
@@ -285,6 +316,7 @@ impl SurfaceDriver for CdpDriver {
             console_errors: vec![],
             failed_requests: vec![],
             build: None,
+            head,
         })
     }
 

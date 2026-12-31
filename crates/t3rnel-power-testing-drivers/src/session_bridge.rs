@@ -475,6 +475,9 @@ impl SessionBridgeDriver {
             if let Ok(r) = self.call(tool_names::EVALUATE, json!({ "code": HEADINGS_JS })).await {
                 snap.elements.extend(heading_elements(&r));
             }
+            if let Ok(r) = self.call(tool_names::EVALUATE, json!({ "code": PAGE_HEAD_JS })).await {
+                snap.head = PageHead::from_tool_text(&r.text);
+            }
         }
         // Only in our own browser: beside a person's tabs this would read theirs.
         if let Some(own) = self.tab_id.filter(|_| self.standalone && self.has_tool("session_list_tabs")) {
@@ -520,6 +523,7 @@ impl SessionBridgeDriver {
             console_errors: std::mem::take(&mut self.console_errors),
             failed_requests: std::mem::take(&mut self.failed_requests),
             build: v.get("build").cloned(),
+            head: None,
         }
     }
 
