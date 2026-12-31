@@ -24,7 +24,7 @@ struct Draft {
 /// These are true of a page as a whole, so what is counted is pages.
 const OF_A_PAGE: &[&str] = &[
     "UX-001", "UX-010", "UX-011", "SEO-001", "SEO-004", "SEO-005", "A11Y-007", "PERF-001", "PERF-002", "PERF-005", "NET-005", "NET-006",
-    "NET-007",
+    "NET-007", "PRES-004", "PRES-005",
 ];
 
 /// `sightings` is never empty; the first is the example.
@@ -109,6 +109,10 @@ fn draft(s: &Sighting, n: usize) -> Draft {
         Detail::Certificate { certificate, now } => certificate_ends(page, certificate, *now),
         Detail::BadCertificate { error, certificate, now } => bad_certificate(page, error, certificate.as_ref(), *now),
         Detail::NotEncrypted => not_encrypted(page),
+        Detail::PasswordSentOpen => password_open(page, &e),
+        Detail::PasswordInAddress => password_in_address(page, &e),
+        Detail::NoPrivacyPolicy { asks } => no_privacy(page, asks),
+        Detail::ThinPrivacyPage { characters } => thin_privacy(page, *characters),
         Detail::Key(k) => key(k.hit.name, &k.hit.masked, &k.file, k.hit.line, n),
         Detail::Slow { speed, file } => slow(page, speed, file.as_ref(), &e, s.screen),
         Detail::Jumps { speed } => jumps(page, speed.shift, &e, s.screen),
@@ -384,6 +388,59 @@ fn no_language(page: &Url, html_tag: &str) -> Draft {
         steps: steps(page, ["Right-click an empty part of the page and choose View page source.".to_string(), "Look at the <html> tag near the top: it has no lang.".into()]),
         fix: "Add the code of the page's language to the html tag: en for English, fr for French, sn for Shona, and so on.".into(),
         fix_code: before_after(&tag, &with_attribute(&tag, "lang=\"en\"")),
+    }
+}
+
+// ---- accounts and privacy ----
+
+fn password_open(page: &Url, e: &Element) -> Draft {
+    let open = shorten_html(&e.open, HTML);
+    Draft {
+        title: "A password is sent without encryption".into(),
+        description: "The password box is on a page, or in a form, that uses http instead of https.".into(),
+        impact: "Anyone on the same network as a visitor, on public wifi for example, can read the password as it travels.".into(),
+        evidence: vec![format!("The password box: {open}")],
+        steps: steps(page, ["Right-click the password box and choose Inspect.".to_string(), "Look at the address of the page and the action of the form: one of them starts with http://.".into()]),
+        fix: "Serve the page over https and send the form to an https address. Redirect every http request to https.".into(),
+        fix_code: None,
+    }
+}
+
+fn password_in_address(page: &Url, e: &Element) -> Draft {
+    let open = shorten_html(&e.open, HTML);
+    Draft {
+        title: "A password would end up in the web address".into(),
+        description: "The sign-in form is sent with method=\"get\", which puts what was typed into the address.".into(),
+        impact: "Addresses are kept in the browser's history and in server logs, so the password can be read there later.".into(),
+        evidence: vec![format!("The password box: {open}")],
+        steps: steps(page, ["Right-click the password box and choose Inspect.".to_string(), "Look at the <form> around it: its method is get.".into()]),
+        fix: "Send the form with method=\"post\".".into(),
+        fix_code: Some("<!-- Before -->\n<form method=\"get\" action=\"…\">\n\n<!-- After -->\n<form method=\"post\" action=\"…\">".into()),
+    }
+}
+
+fn no_privacy(page: &Url, asks: &str) -> Draft {
+    let what = if asks == "password" { "a password" } else { "an email address" };
+    Draft {
+        title: "The page asks for personal details and links no privacy policy".into(),
+        description: format!("There is a box for {what}, and nothing on the page mentions privacy."),
+        impact: "Visitors cannot see what happens to their details. Data protection laws in many countries require that they can, at the moment they are asked.".into(),
+        evidence: vec![format!("The page asks for {what}. No link and no text on it mentions privacy.")],
+        steps: steps(page, ["Find the box that asks for your details.".to_string(), "Look for a privacy link near it and at the bottom of the page: there is none.".into()]),
+        fix: "Write a privacy page that says what you collect, why, how long you keep it and who to ask, and link it next to the form and in the footer.".into(),
+        fix_code: None,
+    }
+}
+
+fn thin_privacy(page: &Url, characters: usize) -> Draft {
+    Draft {
+        title: "The privacy page says almost nothing".into(),
+        description: format!("The whole page holds {characters} characters of text."),
+        impact: "A privacy page has to say what is collected, why, how long it is kept, who it is shared with and who to ask. This one is too short to do that.".into(),
+        evidence: vec![format!("Text on the page: {characters} characters")],
+        steps: steps(page, ["Read the page from top to bottom.".to_string(), "Check whether it says what is collected and how to have it removed.".into()]),
+        fix: "Write out what you collect, why, how long you keep it, who receives it, and how a person can ask to see or delete it.".into(),
+        fix_code: None,
     }
 }
 

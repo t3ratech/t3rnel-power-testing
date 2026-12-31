@@ -125,6 +125,19 @@ pub struct Speed {
     pub blocking: Vec<String>,
 }
 
+/// A box on the page that asks a visitor for a password or an email address.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct FormField {
+    /// "password" or "email".
+    pub kind: String,
+    /// The form's `method` as written, in small letters; empty when it is not written.
+    pub method: String,
+    /// Where the form is sent, when the form says so.
+    pub action: String,
+    pub about: Element,
+}
+
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Page {
@@ -147,6 +160,7 @@ pub struct Page {
     pub pictures: Vec<Picture>,
     pub suspects: Vec<Suspect>,
     pub links: Vec<PageLink>,
+    pub forms: Vec<FormField>,
 }
 
 /// Text whose contrast was computed and then checked against the pixels on the screen.

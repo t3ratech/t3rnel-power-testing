@@ -27,6 +27,10 @@ const fn check(id: &'static str, kind: Kind, useful: u32) -> Check {
 
 pub const CHECKS: &[Check] = &[
     check("SEC-001", Kind::Security, 9),
+    check("SEC-010", Kind::Security, 9),
+    check("SEC-011", Kind::Security, 8),
+    check("PRES-004", Kind::Content, 7),
+    check("PRES-005", Kind::Content, 5),
     check("NET-006", Kind::Security, 9),
     check("NET-007", Kind::Security, 8),
     check("NET-002", Kind::Script, 8),
@@ -90,6 +94,10 @@ pub enum Detail {
     BadCertificate { error: String, certificate: Option<Certificate>, now: f64 },
     NotEncrypted,
     Key(FoundKey),
+    PasswordSentOpen,
+    PasswordInAddress,
+    NoPrivacyPolicy { asks: String },
+    ThinPrivacyPage { characters: usize },
 }
 
 #[derive(Debug, Clone)]
@@ -150,6 +158,8 @@ pub fn page(load: &Load, site: &Site, home: bool) -> Vec<Sighting> {
     search(&mut found);
     leftovers(&mut found);
     keys(&mut found);
+    accounts(&mut found);
+    privacy(&mut found);
     if home {
         encryption(&mut found, now());
     }
@@ -405,6 +415,47 @@ fn keys(f: &mut Found) {
     for k in &f.load.keys {
         let key = format!("{} {}", k.hit.fingerprint, without_query(&k.file));
         f.add("SEC-001", Severity::Critical, key, 1.0, Detail::Key(k.clone()));
+    }
+}
+
+/// What a password box does with what is typed into it, as far as the page itself says.
+fn accounts(f: &mut Found) {
+    let load = f.load;
+    for field in load.page.forms.iter().filter(|x| x.kind == "password") {
+        if load.url.scheme() == "http" || field.action.starts_with("http://") {
+            f.at("SEC-010", Severity::High, &field.about, 1.0, Detail::PasswordSentOpen);
+        }
+        // A form with no address of its own is nearly always sent by a script, so its method says nothing.
+        if field.method == "get" && !field.action.is_empty() {
+            f.at("SEC-011", Severity::High, &field.about, 1.0, Detail::PasswordInAddress);
+        }
+    }
+}
+
+fn mentions_privacy(text: &str) -> bool {
+    const WORDS: &[&str] = &["privacy", "datenschutz", "privacidad", "privacidade", "confidentialit", "riservatezza"];
+    let text = text.to_lowercase();
+    WORDS.iter().any(|w| text.contains(w))
+}
+
+/// A privacy page this short cannot say what is collected, why and who to ask.
+const THIN_PRIVACY: usize = 400;
+
+fn privacy(f: &mut Found) {
+    let load = f.load;
+    let page = &load.page;
+    if load.status == 200 && load.url.path().to_lowercase().contains("privacy") {
+        let characters = page.text.trim().chars().count();
+        if characters < THIN_PRIVACY {
+            f.add("PRES-005", Severity::Medium, "thin privacy", 1.0, Detail::ThinPrivacyPage { characters });
+        }
+        return;
+    }
+    let Some(field) = page.forms.first() else { return };
+    let said = mentions_privacy(&page.text) || page.links.iter().any(|l| mentions_privacy(&l.url) || mentions_privacy(&l.text));
+    if !said {
+        let asks = field.kind.clone();
+        f.add("PRES-004", Severity::Medium, "no privacy", 1.0, Detail::NoPrivacyPolicy { asks }).element = Some(field.about.clone());
     }
 }
 

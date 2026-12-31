@@ -115,7 +115,7 @@ fn clean(path: &str, w: &World) -> Response {
             <p style="color:#ccc" aria-hidden="true">Decoration</p><button disabled style="color:#bbb;background:#fff">Not now</button>
             <p style="opacity:0;color:#eee">Not visible yet</p><p style="position:absolute;clip:rect(0 0 0 0);width:1px;height:1px;overflow:hidden">Skip <button></button></p>
             <div style="overflow-x:auto"><table style="width:900px"><tr><td>A wide table that scrolls on its own</td></tr></table></div>
-            <p>Read our <a href="/about">story</a>, or <a href="/members">join</a>. The result of dividing by zero is undefined.</p>
+            <p>Read our <a href="/about">story</a>, or <a href="/members">join</a>, and our <a href="/about">privacy notice</a>. The result of dividing by zero is undefined.</p>
             <script>Promise.reject(new DOMException('play() failed', 'NotAllowedError'));</script>"##, w.site_port))),
         "/about" => html(200, page("About the clean bakery", r##"<p>It has been here for years.</p>
             <p style="position:absolute;top:500px;left:20px;margin:0;font-size:13px"><a href="/about">Story</a></p>
@@ -173,6 +173,7 @@ async fn site(State(w): State<World>, method: Method, uri: Uri, headers: HeaderM
     }
     match host.as_str() {
         "shop.test" => shop(&path),
+        "signup.test" if path == "/" => html(200, page("Join us", SIGN_UP)),
         "clean.test" => clean(&path, &w),
         "hostile.test" => hostile(&path, &w),
         "wall.test" => html(403, "<title>Just a moment...</title><p>Checking your browser</p>".into()),
@@ -317,7 +318,7 @@ async fn every_planted_problem_is_found_and_nothing_else() {
     ids.sort_unstable();
     assert_eq!(ids, [
         "A11Y-001", "A11Y-002", "A11Y-003", "A11Y-004", "A11Y-005", "A11Y-007", "A11Y-011", "NET-001", "NET-002", "PRES-001", "PRES-002",
-        "PRES-003", "SEC-001", "SEO-001", "SEO-004", "SEO-005", "UX-010",
+        "PRES-003", "PRES-004", "SEC-001", "SEO-001", "SEO-004", "SEO-005", "UX-010",
     ]);
     let start = seen.all("start")[0];
     assert!(start["title"] == "Planted shop" && start["fingerprint"].as_str().is_some_and(|f| f.len() == 64), "{start}");
@@ -345,6 +346,20 @@ async fn a_clean_site_gives_no_problem_at_all() {
     assert!(seen.site.iter().all(|(host, _, _)| host == "clean.test"), "it left the site: {:?}", seen.site);
     assert_eq!(seen.all("finish")[0]["state"], "done");
     assert!(seen.all("finish")[0]["pages"].as_u64().unwrap() >= 2);
+}
+
+/// A sign-up form that puts the password in the address, over plain http, with no word on privacy.
+const SIGN_UP: &str = r#"<form method="get" action="/order"><style>input,button{display:block;box-sizing:border-box;min-height:48px;margin:12px 0;padding:8px;font:inherit}</style>
+<label for="e">Email</label><input id="e" name="e" type="email"><label for="p">Password</label><input id="p" name="p" type="password"><button>Join</button></form>"#;
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_sign_up_form_is_read_in_a_real_browser() {
+    let Some(r) = audit("signup.test/", 50, 200, 3, "").await else { return };
+    let seen = r.seen.lock().unwrap();
+    seen.passive();
+    let mut ids = seen.ids();
+    ids.sort_unstable();
+    assert_eq!(ids, ["PRES-004", "SEC-010", "SEC-011"], "{:#?}", seen.problems());
 }
 
 #[tokio::test(flavor = "multi_thread")]

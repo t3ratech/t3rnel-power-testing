@@ -1,5 +1,5 @@
 use super::*;
-use crate::facts::{Control, Nameless, Page, PageLink, Suspect, Wide};
+use crate::facts::{Control, FormField, Nameless, Page, PageLink, Suspect, Wide};
 use std::collections::HashMap;
 
 const DAY: f64 = 86_400.0;
@@ -60,6 +60,41 @@ fn request(url: &str, kind: &str, status: u16) -> Request {
     Request { url: url.into(), asked: url.into(), kind: kind.into(), status, done: true, mime: "text/html".into(), ..Request::default() }
 }
 
+fn asks_for(kind: &str, method: &str, action: &str) -> Load {
+    let mut load = clean_load(Screen::Desktop);
+    load.page.forms = vec![FormField { kind: kind.into(), method: method.into(), action: action.into(), about: element("input") }];
+    load.page.links = vec![PageLink { url: "https://e.com/privacy".into(), ..PageLink::default() }];
+    load
+}
+
+#[test]
+fn a_password_that_travels_openly_or_lands_in_the_address_is_found() {
+    assert!(judged(&asks_for("password", "post", "https://e.com/in")).is_empty());
+    assert_eq!(judged(&asks_for("password", "post", "http://e.com/in")), ["SEC-010"]);
+    assert_eq!(judged(&asks_for("password", "get", "https://e.com/in")), ["SEC-011"]);
+    // Sent by a script: the form says nothing about where the password goes.
+    assert!(judged(&asks_for("password", "get", "")).is_empty());
+    assert!(judged(&asks_for("email", "get", "http://e.com/in")).is_empty());
+}
+
+#[test]
+fn asking_for_details_without_a_word_on_privacy_is_found() {
+    let mut load = asks_for("email", "post", "https://e.com/in");
+    load.page.links = vec![PageLink::default()];
+    assert_eq!(judged(&load), ["PRES-004"]);
+    load.page.text.push_str("Read our Privacy notice.");
+    assert!(judged(&load).is_empty());
+}
+
+#[test]
+fn a_privacy_page_with_hardly_any_text_is_found() {
+    let mut load = clean_load(Screen::Desktop);
+    load.url = Url::parse("https://e.com/privacy").unwrap();
+    assert!(judged(&load).is_empty(), "450 characters is enough not to be called empty");
+    load.page.text = "We respect your privacy.".into();
+    assert_eq!(judged(&load), ["PRES-005"]);
+}
+
 #[test]
 fn a_good_page_gives_nothing_on_either_screen() {
     for screen in [Screen::Desktop, Screen::Phone] {
@@ -69,7 +104,7 @@ fn a_good_page_gives_nothing_on_either_screen() {
 
 #[test]
 fn every_check_is_in_the_table_once_and_reused_ids_are_in_the_catalogue() {
-    const NEW: &[&str] = &["NET-007", "PERF-004", "PERF-005", "A11Y-011", "SEO-004", "SEO-005", "UX-011"];
+    const NEW: &[&str] = &["NET-007", "PERF-004", "PERF-005", "A11Y-011", "SEO-004", "SEO-005", "UX-011", "SEC-010", "SEC-011", "PRES-004", "PRES-005"];
     let mut ids: Vec<_> = CHECKS.iter().map(|c| c.id).collect();
     ids.sort_unstable();
     let all = ids.len();

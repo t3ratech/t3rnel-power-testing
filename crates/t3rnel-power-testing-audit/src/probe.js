@@ -290,6 +290,16 @@ globalThis.t3pt = (() => {
     download: a.hasAttribute('download'),
   }));
 
+  const forms = () => [...document.querySelectorAll('input[type="password" i], input[type="email" i]')].filter(shown).slice(0, 10).map((el) => {
+    const form = el.closest('form');
+    return {
+      kind: el.type,
+      method: (form?.getAttribute('method') ?? '').toLowerCase(),
+      action: cut(form?.getAttribute('action') ? new URL(form.getAttribute('action'), location.href).href : '', 2000),
+      about: describe(el),
+    };
+  });
+
   // Speed, read before anything scrolls.
   const speed = async () => {
     const entries = (type) => new Promise((done) => {
@@ -358,6 +368,7 @@ globalThis.t3pt = (() => {
       pictures: await pictures(),
       suspects: suspects(),
       links: links(),
+      forms: forms(),
     };
   };
 
