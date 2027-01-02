@@ -101,6 +101,13 @@ impl CdpDriver {
         }
     }
 
+    /// Best effort: a navigation that replaces the document while we wait ends the script, so ask twice.
+    async fn settle(&mut self) {
+        if self.eval_json(crate::traits::SETTLE_JS).await.is_err() {
+            let _ = self.eval_json(crate::traits::SETTLE_JS).await;
+        }
+    }
+
     async fn eval_json(&mut self, expr: &str) -> Result<Value, DriverError> {
         let res = self
             .cdp_call(
@@ -243,6 +250,8 @@ impl SurfaceDriver for CdpDriver {
                     role: el.getAttribute('role'),
                     name: nameOf(el).slice(0, 120),
                     value: el.type === 'password' ? null : el.value || null,
+                    inputType: el.tagName === 'INPUT' ? el.type : null,
+                    placeholder: el.getAttribute('placeholder'),
                     href: el.getAttribute('href'),
                     bounds: { x: r.x, y: r.y, width: r.width, height: r.height },
                     enabled: !el.disabled,
@@ -280,7 +289,8 @@ impl SurfaceDriver for CdpDriver {
                         .unwrap_or("")
                         .to_string(),
                     value: e.get("value").and_then(|x| x.as_str()).map(String::from),
-                    placeholder: None,
+                    placeholder: e.get("placeholder").and_then(|x| x.as_str()).map(String::from),
+                    input_type: e.get("inputType").and_then(|x| x.as_str()).map(String::from),
                     href: e.get("href").and_then(|x| x.as_str()).map(String::from),
                     selector: e
                         .get("ref")
@@ -358,7 +368,8 @@ impl SurfaceDriver for CdpDriver {
                         )));
                     }
                 }
-                tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+                tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+                self.settle().await;
                 if let Ok(snap) = self.snapshot().await {
                     out.snapshot = Some(snap);
                 }
@@ -376,6 +387,7 @@ impl SurfaceDriver for CdpDriver {
                         sel
                     ))
                     .await?;
+                self.settle().await;
                 if let Ok(snap) = self.snapshot().await {
                     out.snapshot = Some(snap);
                 }
@@ -388,6 +400,7 @@ impl SurfaceDriver for CdpDriver {
                         target_js
                     ))
                     .await?;
+                self.settle().await;
                 if let Ok(snap) = self.snapshot().await {
                     out.snapshot = Some(snap);
                 }
@@ -403,6 +416,7 @@ impl SurfaceDriver for CdpDriver {
                         sel, val_js
                     ))
                     .await?;
+                self.settle().await;
                 if let Ok(snap) = self.snapshot().await {
                     out.snapshot = Some(snap);
                 }

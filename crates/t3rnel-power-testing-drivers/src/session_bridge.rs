@@ -108,6 +108,7 @@ fn text_element(reference: String, role: &str, kind: String, name: String) -> El
         name,
         value: None,
         placeholder: None,
+        input_type: None,
         href: None,
         selector: None,
         state: None,
@@ -162,7 +163,8 @@ fn parse_element(i: usize, e: &Value) -> Element {
         role: role.map(String::from),
         name: name.unwrap_or("").to_string(),
         value: owned("value"),
-        placeholder: owned("placeholder"),
+        placeholder: owned("placeholder").filter(|p| !p.is_empty()),
+        input_type: owned("inputType").or_else(|| owned("input_type")),
         href: owned("href"),
         selector: owned("selector"),
         state: owned("state"),
@@ -451,6 +453,20 @@ impl SessionBridgeDriver {
 
     /// Snapshot of the current tab after switching on canvas-app semantics, so a
     /// Flutter web page is seen through its real accessibility tree, not as an empty shell.
+    /// Waits for the page to stop redrawing. Best effort: a navigation that replaces the document
+    /// while we wait ends the script, so ask twice.
+    async fn settle(&self) {
+        if !self.has_tool(tool_names::EVALUATE) {
+            return;
+        }
+        for _ in 0..2 {
+            let call = self.call(tool_names::EVALUATE, json!({ "code": crate::traits::SETTLE_JS }));
+            if call.await.is_ok_and(|r| r.require_ok().is_ok()) {
+                break;
+            }
+        }
+    }
+
     async fn snapshot_call(&self) -> Result<ToolResult, DriverError> {
         if self.has_tool(tool_names::EVALUATE) {
             if let Ok(r) = self
@@ -931,6 +947,7 @@ impl SurfaceDriver for SessionBridgeDriver {
             DriverAction::Navigate { ref url } => {
                 self.last_url = url.clone();
                 if self.has_tool(tool_names::SNAPSHOT) {
+                    self.settle().await;
                     if let Ok(snap_res) = self.snapshot_call().await {
                         result.snapshot = Some(self.page_snapshot(snap_res, url.clone()).await);
                     }
@@ -958,6 +975,7 @@ impl SurfaceDriver for SessionBridgeDriver {
                             | DriverAction::Reload
                     )
                 {
+                    self.settle().await;
                     if let Ok(snap_res) = self.snapshot_call().await {
                         let url = snap_res
                             .json()
@@ -1439,6 +1457,7 @@ mod tests {
             name: "Save".into(),
             value: None,
             placeholder: None,
+            input_type: None,
             href: None,
             selector: Some("#save-btn".into()),
             state: None,
@@ -1466,6 +1485,7 @@ mod tests {
             name: "View Profile".into(),
             value: None,
             placeholder: None,
+            input_type: None,
             href: None,
             selector: Some("a.profile".into()),
             state: None,

@@ -457,6 +457,7 @@ fn parse_uiautomator(xml: &str) -> Vec<Element> {
             name,
             value: (attr("password").as_deref() == Some("true")).then(|| "•••".into()),
             placeholder: None,
+            input_type: None,
             href: if rid.is_empty() { None } else { Some(rid) },
             selector: None,
             state: None,

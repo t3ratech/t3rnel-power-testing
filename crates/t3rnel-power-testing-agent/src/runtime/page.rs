@@ -115,7 +115,8 @@ fn element_html(el: &Element) -> String {
     {
         let placeholder =
             el.placeholder.as_deref().map(|p| format!(" placeholder=\"{}\"", escape_html(p))).unwrap_or_default();
-        format!("<input type=\"text\"{}{placeholder}>", named("aria-label"))
+        let kind = el.input_type.as_deref().map(|t| format!(" type=\"{}\"", escape_html(t))).unwrap_or_default();
+        format!("<input{kind}{}{placeholder}>", named("aria-label"))
     } else if kind == "button" || role == "button" {
         format!("<button{}>{name}</button>", named("aria-label"))
     } else if kind == "img" || role == "img" {

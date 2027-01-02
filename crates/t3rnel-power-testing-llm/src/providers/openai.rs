@@ -212,10 +212,12 @@ impl LlmProvider for OpenAiProvider {
                 Ok(Err(e @ LlmError::Transport(_))) => (e.to_string(), UNAVAILABLE_REST),
                 Ok(Err(e @ LlmError::Provider(_))) if is_model_unavailable(&e) => {
                     let why: String = e.to_string().chars().take(160).collect();
-                    let unknown = why.contains("HTTP 404");
+                    // A model that does not exist, or that cannot take this one request (too long, an
+                    // image it cannot read): not a matter of waiting, and it may take the next call.
+                    let not_this_call = is_refusal_of_this_call(&why);
                     last_err = Some(e);
-                    if unknown {
-                        continue; // not a matter of waiting
+                    if not_this_call {
+                        continue;
                     }
                     (why, UNAVAILABLE_REST)
                 }
@@ -268,6 +270,11 @@ fn retry_at_in_body(body: &str) -> Option<u64> {
     Some(at.saturating_sub(now).max(1_000))
 }
 
+/// Whether the model refused this call itself, which waiting cannot change.
+fn is_refusal_of_this_call(why: &str) -> bool {
+    ["HTTP 404", "HTTP 413", "HTTP 422", "routed providers rejected"].iter().any(|k| why.contains(k))
+}
+
 /// A provider error that means "this model cannot serve the call", so the next model may.
 fn is_model_unavailable(e: &LlmError) -> bool {
     let LlmError::Provider(msg) = e else {
@@ -285,6 +292,11 @@ fn is_model_unavailable(e: &LlmError) -> bool {
         || m.contains("http 502")
         || m.contains("http 503")
         || m.contains("http 504")
+        // This model cannot take this request (too long, an image it cannot read, or a provider
+        // that refuses it); another model in the chain may.
+        || m.contains("http 413")
+        || m.contains("http 422")
+        || m.contains("routed providers rejected")
 }
 
 impl OpenAiProvider {
@@ -454,6 +466,13 @@ mod chain_tests {
         assert!(is_model_unavailable(&LlmError::Provider(
             "HTTP 400: Cloudflare neuron budget: this call may use up to 667 neurons".into()
         )));
+        assert!(is_model_unavailable(&LlmError::Provider(
+            "HTTP 422 Unprocessable Entity: This request includes an image, but none of your available models support vision".into()
+        )));
+        assert!(is_model_unavailable(&LlmError::Provider(
+            "HTTP 400 Bad Request: All routed providers rejected the request as invalid".into()
+        )));
+        assert!(is_model_unavailable(&LlmError::Provider("HTTP 413 Payload Too Large: too long".into())));
         assert!(!is_model_unavailable(&LlmError::Auth("HTTP 401".into())));
     }
 
@@ -476,7 +495,7 @@ mod chain_tests {
                         let n = sock.read(&mut buf).await.unwrap();
                         seen.push_str(&String::from_utf8_lossy(&buf[..n]));
                     }
-                    let model = ["hangs", "limited", "works"]
+                    let model = ["hangs", "limited", "works", "narrow"]
                         .into_iter()
                         .find(|m| seen.contains(&format!("\"{m}\"")))
                         .unwrap();
@@ -484,7 +503,9 @@ mod chain_tests {
                     if model == "hangs" {
                         tokio::time::sleep(Duration::from_secs(30)).await;
                     }
-                    let (status, body) = if model == "limited" {
+                    let (status, body) = if model == "narrow" {
+                        ("413 Payload Too Large", r#"{"error":{"message":"too large"}}"#.to_string())
+                    } else if model == "limited" {
                         let at = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() + 60_000;
                         ("429 Too Many Requests", format!(r#"{{"error":{{"message":"paused","retryAtMs":{at}}}}}"#))
                     } else {
@@ -550,6 +571,21 @@ mod chain_tests {
         }
         assert!(started.elapsed() < Duration::from_secs(10));
         assert_eq!(*asked.lock().unwrap(), ["limited", "hangs"]);
+    }
+
+    /// A model too small for one request hands it on and is asked again for the next one.
+    #[tokio::test]
+    async fn a_model_that_refuses_one_call_is_not_rested() {
+        let (base, asked) = fake_gateway().await;
+        for _ in 0..2 {
+            let reply = provider_for(&base, "narrow,works").chat(fast_request()).await;
+            assert!(reply.is_ok(), "{reply:?}");
+        }
+        assert_eq!(*asked.lock().unwrap(), ["narrow", "works", "narrow", "works"]);
+        match provider_for(&base, "narrow").chat(fast_request()).await {
+            Err(LlmError::Provider(why)) => assert!(why.contains("HTTP 413"), "{why}"),
+            other => panic!("{other:?}"),
+        }
     }
 
     #[tokio::test]

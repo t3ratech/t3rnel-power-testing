@@ -57,6 +57,7 @@ fn synthesize_dom_artefact_emits_structured_html_and_headings() {
                 name: "Save".into(),
                 value: None,
                 placeholder: None,
+                input_type: None,
                 href: None,
                 selector: None,
                 state: None,
@@ -71,6 +72,7 @@ fn synthesize_dom_artefact_emits_structured_html_and_headings() {
                 name: "Email".into(),
                 value: None,
                 placeholder: Some("you@example.com".into()),
+                input_type: None,
                 href: None,
                 selector: None,
                 state: None,
@@ -103,6 +105,12 @@ fn synthesize_dom_artefact_emits_structured_html_and_headings() {
     assert!(dom.contains("<main role=\"main\">"));
     assert!(dom.contains("<button aria-label=\"Save\">Save</button>"));
     assert!(dom.contains("aria-label=\"Email\""));
+    // A type the driver did not report is left out, not guessed: "text" made every password look unmasked.
+    assert!(!dom.contains("type="), "{dom}");
+    let mut masked = snap.clone();
+    masked.elements[1].input_type = Some("password".into());
+    let dom = synthesize_dom_artefact(&masked);
+    assert!(dom.contains("<input type=\"password\" aria-label=\"Email\""), "{dom}");
 
     // With a real heading on the page, the title is not passed off as one.
     let mut snap = snap;
@@ -123,6 +131,7 @@ fn synthesize_dom_artefact_keeps_plain_text_and_messages() {
         name: name.into(),
         value: None,
         placeholder: None,
+        input_type: None,
         href: None,
         selector: None,
         state: None,

@@ -154,7 +154,7 @@ async fn main() -> anyhow::Result<ExitCode> {
                 println!("{line}");
             } else {
                 match &finish.reason {
-                    Some(reason) => println!("\nNo result: {reason}"),
+                    Some(reason) => println!("\nNo result: {}", plain_reason(reason)),
                     None => {
                         let many = |n: usize, what: &str| format!("{n} {what}{}", if n == 1 { "" } else { "s" });
                         println!("\n{} on {} in {} seconds", many(screen.told, "problem"), many(finish.pages, "page"), finish.seconds)
@@ -192,5 +192,26 @@ async fn main() -> anyhow::Result<ExitCode> {
             serve(service, options, Duration::from_secs(every.max(5)), stopped).await;
             Ok(ExitCode::SUCCESS)
         }
+    }
+}
+
+/// The short reason codes of a finish, in words a person reads.
+fn plain_reason(code: &str) -> &str {
+    match code {
+        "empty" => "the address does not answer with a web page",
+        "unreachable" => "the site could not be reached",
+        "error" => "the browser stopped while checking",
+        other => other,
+    }
+}
+
+#[cfg(test)]
+mod reason_tests {
+    use super::plain_reason;
+
+    #[test]
+    fn codes_are_told_in_words_and_unknown_ones_are_kept() {
+        assert_eq!(plain_reason("empty"), "the address does not answer with a web page");
+        assert_eq!(plain_reason("robots"), "robots");
     }
 }

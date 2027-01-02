@@ -62,6 +62,9 @@ pub struct Element {
     pub value: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placeholder: Option<String>,
+    /// An `<input>`'s type, when the driver reports it. Absent means unknown, never "text".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input_type: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub href: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -306,3 +309,14 @@ mod tests {
         assert_eq!(PageHead::from_tool_text("no result"), None);
     }
 }
+
+/// Resolves once the page has stopped redrawing, so a snapshot taken after a navigation or a click
+/// sees the screen a person would see and not a single-page app that has not rendered yet. A page
+/// with nothing to interact with is given longer; eight seconds at most.
+pub const SETTLE_JS: &str = "new Promise(done => { const started = Date.now(); let last = started; \
+const seen = new MutationObserver(() => { last = Date.now(); }); \
+seen.observe(document, {subtree: true, childList: true, characterData: true}); \
+(function check() { const now = Date.now(); \
+const usable = document.querySelector('a[href],button,input,select,textarea,[role=button],flt-semantics'); \
+if ((document.readyState === 'complete' && now - last >= 500 && (usable || now - started >= 4000)) || now - started >= 8000) \
+{ seen.disconnect(); done(true); } else { setTimeout(check, 100); } })(); })";
