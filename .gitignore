@@ -14,3 +14,7 @@ dist/
 
 # browser profile dirs created by session-bridge standalone runs
 power-testing/
+
+# the JS lockfile that CI uses is console/package-lock.json; root ones are local
+/bun.lock
+/package-lock.json
